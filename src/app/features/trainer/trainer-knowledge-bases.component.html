@@ -1,0 +1,211 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Knowledge Base Management</h1>
+      <p class="page-subtitle">
+        Upload an XML knowledge file in one click and inspect active versions stored in SQLite.
+      </p>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-secondary" routerLink="/trainer/batch-imports">View Batch History</a>
+      <a class="btn btn-secondary" routerLink="/trainer/knowledge-explorer">Open Explorer</a>
+    </div>
+  </div>
+
+  <!-- One-Click XML Knowledge Base Import -->
+  <app-xml-one-click-import
+    (importFinished)="onImportFinished($event)"
+    (viewKnowledgeBase)="openDetailsById($event)"
+  ></app-xml-one-click-import>
+
+  <!-- Knowledge Base Overview -->
+  <section class="card" aria-label="Registered knowledge bases">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Knowledge Base Overview</h2>
+        <p class="card-subtitle">Existing knowledge bases stored in the backend SQLite database.</p>
+      </div>
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        [disabled]="loadingList()"
+        (click)="loadKnowledgeBases()"
+      >
+        Refresh
+      </button>
+    </div>
+
+    @if (listError()) {
+      <div class="card-body">
+        <div class="alert alert-danger" role="alert">{{ listError() }}</div>
+      </div>
+    } @else if (loadingList()) {
+      <app-loading-state message="Loading knowledge bases..."></app-loading-state>
+    } @else if (knowledgeBases().length === 0) {
+      <app-empty-state
+        icon="▤"
+        title="No knowledge bases registered"
+        message="Upload and import your first XML file above to populate the knowledge-base database."
+      ></app-empty-state>
+    } @else {
+      <div class="card-body-flush table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Knowledge Base ID</th>
+              <th>Domain</th>
+              <th>Current Version</th>
+              <th>Status</th>
+              <th>Created</th>
+              <th>Updated</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (kb of knowledgeBases(); track kb.id) {
+              <tr>
+                <td class="font-semibold">{{ kb.name || kb.id }}</td>
+                <td class="mono text-small">{{ kb.id }}</td>
+                <td class="text-small">{{ kb.domain || '—' }}</td>
+                <td><span class="code-chip">v{{ kb.currentVersion }}</span></td>
+                <td>
+                  <app-status-badge
+                    [label]="kb.currentVersion > 0 ? 'Active' : 'Inactive'"
+                    [tone]="kb.currentVersion > 0 ? 'success' : 'neutral'"
+                    [dot]="true"
+                  ></app-status-badge>
+                </td>
+                <td class="text-small text-muted">{{ formatDateTime(kb.createdAt) }}</td>
+                <td class="text-small text-muted">{{ formatDateTime(kb.updatedAt) }}</td>
+                <td>
+                  <div class="table-actions">
+                    <button
+                      type="button"
+                      class="btn btn-secondary btn-sm"
+                      (click)="openDetails(kb)"
+                    >
+                      Details
+                    </button>
+                    <a
+                      class="btn btn-ghost btn-sm"
+                      routerLink="/trainer/knowledge-explorer"
+                      [queryParams]="{ kb: kb.id, version: kb.currentVersion }"
+                    >
+                      Explore
+                    </a>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>
+
+<!-- Knowledge Base Details Modal -->
+@if (selectedKb(); as summary) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" (click)="closeDetails()">
+    <div class="modal-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h2 class="card-title">{{ summary.name || summary.id }}</h2>
+          <p class="card-subtitle mono">{{ summary.id }}</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" aria-label="Close details" (click)="closeDetails()">
+          ×
+        </button>
+      </div>
+
+      <div class="modal-body">
+        @if (detailLoading()) {
+          <app-loading-state message="Loading knowledge-base details..." [compact]="true"></app-loading-state>
+        } @else {
+          @if (detailError()) {
+            <div class="alert alert-danger mb-3" role="alert">{{ detailError() }}</div>
+          }
+
+          <dl class="detail-list">
+            <dt>Domain</dt>
+            <dd>{{ summary.domain || '—' }}</dd>
+            <dt>Description</dt>
+            <dd>{{ summary.description || '—' }}</dd>
+            <dt>Schema Version</dt>
+            <dd class="mono text-small">{{ summary.schemaVersion || '—' }}</dd>
+            <dt>Knowledge Version</dt>
+            <dd class="mono text-small">{{ summary.knowledgeVersion || '—' }}</dd>
+            <dt>Active Version</dt>
+            <dd>
+              @if (activeVersionInfo(); as active) {
+                <span class="code-chip">v{{ active.versionNumber }}</span>
+                <app-status-badge
+                  class="ml-2"
+                  [label]="active.verified ? 'Verified' : 'Unverified'"
+                  [tone]="active.verified ? 'success' : 'warning'"
+                ></app-status-badge>
+              } @else {
+                <span class="code-chip">v{{ summary.currentVersion }}</span>
+              }
+            </dd>
+            <dt>Created</dt>
+            <dd>{{ formatDateTime(summary.createdAt) }}</dd>
+            <dt>Updated</dt>
+            <dd>{{ formatDateTime(summary.updatedAt) }}</dd>
+          </dl>
+
+          @if (selectedVersions().length > 0) {
+            <div class="mt-4">
+              <h3 class="card-title mb-2">Version History ({{ selectedVersions().length }})</h3>
+              <div class="table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Version</th>
+                      <th>Knowledge Version</th>
+                      <th>Status</th>
+                      <th>Created</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (ver of selectedVersions(); track ver.versionNumber) {
+                      <tr>
+                        <td>
+                          <span class="code-chip">v{{ ver.versionNumber }}</span>
+                          @if (ver.current) {
+                            <app-status-badge label="Active" tone="primary" class="ml-2"></app-status-badge>
+                          }
+                        </td>
+                        <td class="mono text-small">{{ ver.knowledgeVersion || '—' }}</td>
+                        <td>
+                          <app-status-badge
+                            [label]="ver.verified ? 'Verified' : 'Unverified'"
+                            [tone]="ver.verified ? 'success' : 'warning'"
+                          ></app-status-badge>
+                        </td>
+                        <td class="text-small text-muted">{{ formatDateTime(ver.createdAt) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          }
+        }
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeDetails()">Close</button>
+        <a
+          class="btn btn-primary"
+          routerLink="/trainer/knowledge-explorer"
+          [queryParams]="{ kb: summary.id, version: summary.currentVersion }"
+          (click)="closeDetails()"
+        >
+          Explore Knowledge Base
+        </a>
+      </div>
+    </div>
+  </div>
+}

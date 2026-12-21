@@ -1,30 +1,37 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { catchError, forkJoin, map, of } from 'rxjs';
-import { KnowledgeBaseDefinition, KnowledgeBaseSummary } from '../../core/models/api.models';
+import { catchError, forkJoin, of } from 'rxjs';
+import { KnowledgeBaseSummary } from '../../core/models/api.models';
+import { ImportBatch } from '../../core/models/xml-knowledge.models';
 import { KnowledgeBaseService } from '../../core/services/knowledge-base.service';
+import { XmlKnowledgeBatchService } from '../../core/services/xml-knowledge-batch.service';
+import { describeApiError, formatDateTime } from '../../core/utils/format.util';
+import { BatchStatusBadgeComponent } from '../../shared/components/batch-status-badge.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { LoadingStateComponent } from '../../shared/components/loading-state.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge.component';
 
-interface KbOverviewRow {
-  summary: KnowledgeBaseSummary;
-  components: number;
-  relationships: number;
-  rules: number;
-}
-
 @Component({
   selector: 'app-trainer-dashboard',
-  imports: [RouterLink, StatusBadgeComponent, LoadingStateComponent, EmptyStateComponent],
+  imports: [
+    RouterLink,
+    StatusBadgeComponent,
+    BatchStatusBadgeComponent,
+    LoadingStateComponent,
+    EmptyStateComponent,
+  ],
   template: `
     <div class="page">
       <div class="page-header">
         <div>
           <h1 class="page-title">Trainer Dashboard</h1>
-          <p class="page-subtitle">Overview of registered knowledge bases and diagnostic coverage.</p>
+          <p class="page-subtitle">
+            Summary of database-backed knowledge bases and XML batch imports.
+          </p>
         </div>
-        <a class="btn btn-primary" routerLink="/trainer/add-knowledge">Add Knowledge</a>
+        <a class="btn btn-primary" routerLink="/trainer/knowledge-bases">
+          Upload XML Knowledge Base
+        </a>
       </div>
 
       @if (error()) {
@@ -33,82 +40,89 @@ interface KbOverviewRow {
 
       @if (loading()) {
         <div class="card">
-          <app-loading-state message="Loading knowledge bases..."></app-loading-state>
+          <app-loading-state message="Loading knowledge-base overview..."></app-loading-state>
         </div>
       } @else {
-        <section class="stats-grid" aria-label="Knowledge summary">
+        <section class="stats-grid" aria-label="Knowledge base metrics">
           <div class="stat-card">
             <span class="stat-label">Knowledge Bases</span>
-            <span class="stat-value">{{ rows().length }}</span>
+            <span class="stat-value">{{ knowledgeBases().length }}</span>
           </div>
           <div class="stat-card">
-            <span class="stat-label">Components</span>
-            <span class="stat-value">{{ totalComponents() }}</span>
+            <span class="stat-label">Active Versions</span>
+            <span class="stat-value">{{ activeVersionsCount() }}</span>
           </div>
           <div class="stat-card">
-            <span class="stat-label">Relationships</span>
-            <span class="stat-value">{{ totalRelationships() }}</span>
+            <span class="stat-label">Successful Imports</span>
+            <span class="stat-value">{{ successfulImportsCount() }}</span>
           </div>
           <div class="stat-card">
-            <span class="stat-label">Diagnostic Rules</span>
-            <span class="stat-value">{{ totalRules() }}</span>
+            <span class="stat-label">Failed Imports</span>
+            <span class="stat-value">{{ failedImportsCount() }}</span>
+            @if (validationFailedCount() > 0) {
+              <span class="stat-meta">{{ validationFailedCount() }} validation failed</span>
+            }
           </div>
         </section>
 
-        @if (rows().length === 0) {
-          <div class="card">
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Recently Updated Knowledge Bases</h2>
+            <a class="btn btn-ghost btn-sm" routerLink="/trainer/knowledge-bases">
+              Manage Knowledge Bases →
+            </a>
+          </div>
+          @if (kbError()) {
+            <div class="card-body">
+              <div class="alert alert-danger" role="alert">{{ kbError() }}</div>
+            </div>
+          } @else if (recentKnowledgeBases().length === 0) {
             <app-empty-state
               icon="▤"
               title="No knowledge bases yet"
-              message="Upload a YAML or JSON knowledge base to get started."
+              message="Upload an XML knowledge-base file to validate and import your first version."
             >
-              <a class="btn btn-primary" routerLink="/trainer/add-knowledge">Add Knowledge</a>
+              <a class="btn btn-primary" routerLink="/trainer/knowledge-bases">
+                Go to Knowledge Bases
+              </a>
             </app-empty-state>
-          </div>
-        } @else {
-          <section class="card">
-            <div class="card-header">
-              <h2 class="card-title">Registered Knowledge Bases</h2>
-              <a class="btn btn-ghost btn-sm" routerLink="/trainer/knowledge-bases">View all →</a>
-            </div>
+          } @else {
             <div class="card-body-flush table-wrap">
               <table class="table">
                 <thead>
                   <tr>
-                    <th>Name</th>
-                    <th>Current Version</th>
-                    <th>Components</th>
-                    <th>Relationships</th>
-                    <th>Rules</th>
+                    <th>Knowledge Base</th>
+                    <th>Domain</th>
+                    <th>Active Version</th>
                     <th>Status</th>
+                    <th>Updated</th>
                     <th></th>
                   </tr>
                 </thead>
                 <tbody>
-                  @for (row of rows(); track row.summary.id) {
+                  @for (kb of recentKnowledgeBases(); track kb.id) {
                     <tr>
                       <td>
-                        <div class="font-semibold">{{ row.summary.name || row.summary.id }}</div>
-                        <div class="text-small text-muted mono">{{ row.summary.id }}</div>
+                        <div class="font-semibold">{{ kb.name || kb.id }}</div>
+                        <div class="text-small text-muted mono">{{ kb.id }}</div>
                       </td>
-                      <td><span class="code-chip">v{{ row.summary.currentVersion }}</span></td>
-                      <td>{{ row.components }}</td>
-                      <td>{{ row.relationships }}</td>
-                      <td>{{ row.rules }}</td>
+                      <td class="text-small">{{ kb.domain || '—' }}</td>
+                      <td><span class="code-chip">v{{ kb.currentVersion }}</span></td>
                       <td>
                         <app-status-badge
-                          [label]="row.summary.verified ? 'Verified' : 'Unverified'"
-                          [tone]="row.summary.verified ? 'success' : 'warning'"
+                          [label]="kb.verified ? 'Verified' : 'Unverified'"
+                          [tone]="kb.verified ? 'success' : 'warning'"
                         ></app-status-badge>
                       </td>
+                      <td class="text-small text-muted">{{ formatDateTime(kb.updatedAt) }}</td>
                       <td>
                         <div class="table-actions">
                           <a
                             class="btn btn-secondary btn-sm"
                             routerLink="/trainer/knowledge-explorer"
-                            [queryParams]="{ kb: row.summary.id }"
+                            [queryParams]="{ kb: kb.id, version: kb.currentVersion }"
                           >
-                            Open
+                            Explore
                           </a>
                         </div>
                       </td>
@@ -117,60 +131,128 @@ interface KbOverviewRow {
                 </tbody>
               </table>
             </div>
-          </section>
-        }
+          }
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Recent XML Imports</h2>
+            <a class="btn btn-ghost btn-sm" routerLink="/trainer/batch-imports">
+              View Batch History →
+            </a>
+          </div>
+          @if (batchError()) {
+            <div class="card-body">
+              <div class="alert alert-danger" role="alert">{{ batchError() }}</div>
+            </div>
+          } @else if (recentBatches().length === 0) {
+            <app-empty-state
+              icon="⇅"
+              title="No XML imports yet"
+              message="Uploaded XML batches and their validation/import results will appear here."
+            >
+              <a class="btn btn-secondary" routerLink="/trainer/knowledge-bases">
+                Upload XML File
+              </a>
+            </app-empty-state>
+          } @else {
+            <div class="card-body-flush table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Batch ID</th>
+                    <th>Filename</th>
+                    <th>Knowledge Base</th>
+                    <th>Status</th>
+                    <th>Discovered</th>
+                    <th>Imported</th>
+                    <th>Uploaded</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (batch of recentBatches(); track batch.id) {
+                    <tr>
+                      <td class="mono text-small">{{ batch.id }}</td>
+                      <td class="font-medium">{{ batch.sourceFilename }}</td>
+                      <td class="mono text-small">{{ batch.knowledgeBaseId || '—' }}</td>
+                      <td>
+                        <app-batch-status-badge [status]="batch.status"></app-batch-status-badge>
+                      </td>
+                      <td>{{ batch.recordsDiscovered }}</td>
+                      <td>{{ batch.recordsImported }}</td>
+                      <td class="text-small text-muted">{{ formatDateTime(batch.uploadedAt) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
       }
     </div>
   `,
 })
 export class TrainerDashboardComponent implements OnInit {
   private readonly kbService = inject(KnowledgeBaseService);
+  private readonly batchService = inject(XmlKnowledgeBatchService);
 
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
-  protected readonly rows = signal<KbOverviewRow[]>([]);
+  protected readonly kbError = signal<string | null>(null);
+  protected readonly batchError = signal<string | null>(null);
 
-  protected readonly totalComponents = computed(() =>
-    this.rows().reduce((sum, r) => sum + r.components, 0),
+  protected readonly knowledgeBases = signal<KnowledgeBaseSummary[]>([]);
+  protected readonly batches = signal<ImportBatch[]>([]);
+
+  protected readonly activeVersionsCount = computed(
+    () => this.knowledgeBases().filter((kb) => kb.currentVersion > 0).length,
   );
-  protected readonly totalRelationships = computed(() =>
-    this.rows().reduce((sum, r) => sum + r.relationships, 0),
+  protected readonly successfulImportsCount = computed(
+    () => this.batches().filter((b) => b.status === 'COMPLETED').length,
   );
-  protected readonly totalRules = computed(() =>
-    this.rows().reduce((sum, r) => sum + r.rules, 0),
+  protected readonly failedImportsCount = computed(
+    () => this.batches().filter((b) => b.status === 'FAILED' || b.status === 'VALIDATION_FAILED').length,
   );
+  protected readonly validationFailedCount = computed(
+    () => this.batches().filter((b) => b.status === 'VALIDATION_FAILED').length,
+  );
+
+  protected readonly recentKnowledgeBases = computed(() =>
+    [...this.knowledgeBases()]
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+      .slice(0, 5),
+  );
+
+  protected readonly recentBatches = computed(() =>
+    [...this.batches()]
+      .sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime())
+      .slice(0, 5),
+  );
+
+  protected readonly formatDateTime = formatDateTime;
 
   ngOnInit(): void {
-    this.kbService.listAll().subscribe({
-      next: (summaries) => {
-        if (summaries.length === 0) {
-          this.rows.set([]);
-          this.loading.set(false);
-          return;
-        }
-        forkJoin(
-          summaries.map((summary) =>
-            this.kbService.getById(summary.id).pipe(
-              map((def: KnowledgeBaseDefinition): KbOverviewRow => ({
-                summary,
-                components: def.components?.length ?? 0,
-                relationships: def.relationships?.length ?? 0,
-                rules: def.rules?.length ?? 0,
-              })),
-              catchError(() =>
-                of<KbOverviewRow>({ summary, components: 0, relationships: 0, rules: 0 }),
-              ),
-            ),
-          ),
-        ).subscribe({
-          next: (rows) => {
-            this.rows.set(rows);
-            this.loading.set(false);
-          },
-        });
+    forkJoin({
+      kbs: this.kbService.listAll().pipe(
+        catchError((err: unknown) => {
+          this.kbError.set(describeApiError(err, 'Could not load knowledge bases.'));
+          return of<KnowledgeBaseSummary[]>([]);
+        }),
+      ),
+      batches: this.batchService.listBatches().pipe(
+        catchError((err: unknown) => {
+          this.batchError.set(describeApiError(err, 'Could not load XML import batches.'));
+          return of<ImportBatch[]>([]);
+        }),
+      ),
+    }).subscribe({
+      next: ({ kbs, batches }) => {
+        this.knowledgeBases.set(kbs);
+        this.batches.set(batches);
+        this.loading.set(false);
       },
-      error: (err: Error) => {
-        this.error.set(err.message || 'Could not load knowledge bases.');
+      error: (err: unknown) => {
+        this.error.set(describeApiError(err, 'Could not load dashboard data.'));
         this.loading.set(false);
       },
     });

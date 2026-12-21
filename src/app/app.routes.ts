@@ -35,11 +35,16 @@ export const routes: Routes = [
           ),
       },
       {
-        path: 'add-knowledge',
+        path: 'batch-imports',
         loadComponent: () =>
-          import('./features/trainer/trainer-add-knowledge.component').then(
-            (m) => m.TrainerAddKnowledgeComponent,
+          import('./features/trainer/trainer-batch-history.component').then(
+            (m) => m.TrainerBatchHistoryComponent,
           ),
+      },
+      {
+        path: 'add-knowledge',
+        redirectTo: 'knowledge-bases',
+        pathMatch: 'full',
       },
       {
         path: 'knowledge-explorer',

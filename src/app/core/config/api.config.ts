@@ -9,6 +9,8 @@ export const API_CONFIG = {
       session: '/api/v1/auth/session',
     },
     knowledgeBases: '/api/v1/knowledge-bases',
+    knowledgeBatches: '/api/v1/knowledge-batches',
+    knowledgeBatchesImport: '/api/v1/knowledge-batches/import',
     validateKnowledgeBase: '/api/v1/knowledge-bases/validate',
     investigations: '/api/v1/investigations',
   },

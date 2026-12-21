@@ -1,23 +1,16 @@
 <div class="page">
   <div class="page-header">
     <div>
-      <h1 class="page-title">Knowledge Explorer</h1>
+      <h1 class="page-title">Knowledge Base Explorer</h1>
       <p class="page-subtitle">
-        Inspect components, directed relationships, diagnostic rules, source provenance, and
-        immutable version history.
+        Inspect normalized knowledge records, relationships, and rules stored in SQLite.
       </p>
     </div>
-    @if (selectedKbId()) {
-      <div class="header-actions">
-        <a
-          class="btn btn-secondary"
-          routerLink="/trainer/add-knowledge"
-          [queryParams]="{ update: selectedKbId() }"
-        >
-          Publish New Version
-        </a>
-      </div>
-    }
+    <div class="header-actions">
+      <a class="btn btn-secondary" routerLink="/trainer/knowledge-bases">
+        Manage Knowledge Bases
+      </a>
+    </div>
   </div>
 
   @if (error()) {
@@ -32,13 +25,16 @@
     <div class="card">
       <app-empty-state
         icon="⌕"
-        title="No knowledge bases available to explore"
-        message="Register a knowledge base first in the Knowledge Configurator."
+        title="No knowledge bases available"
+        message="Upload and run an XML knowledge-base batch first to explore stored records."
       >
-        <a class="btn btn-primary" routerLink="/trainer/add-knowledge">Add Knowledge</a>
+        <a class="btn btn-primary" routerLink="/trainer/knowledge-bases">
+          Go to Knowledge Bases
+        </a>
       </app-empty-state>
     </div>
   } @else {
+    <!-- Selectors & Scope Filters -->
     <div class="card">
       <div class="card-body">
         <div class="selector-bar">
@@ -61,164 +57,202 @@
             <select
               id="expVersionSelect"
               class="select"
+              [disabled]="loadingVersions() || versions().length === 0"
               [ngModel]="selectedVersion()"
               (ngModelChange)="selectVersion($event)"
             >
               @for (ver of versions(); track ver.versionNumber) {
                 <option [value]="ver.versionNumber">
-                  v{{ ver.versionNumber }} {{ ver.current ? '(Current)' : '' }} —
-                  {{ ver.verified ? 'Verified' : 'Unverified' }}
+                  v{{ ver.versionNumber }}
+                  {{ activeVersion()?.versionNumber === ver.versionNumber || ver.current ? '(Active)' : '' }}
+                  — {{ ver.verified ? 'Verified' : 'Unverified' }}
                 </option>
               }
             </select>
           </div>
 
           <div class="form-field">
-            <label class="form-label" for="expSearch">Search</label>
+            <label class="form-label" for="expSectionSelect">Section</label>
+            <select
+              id="expSectionSelect"
+              class="select"
+              [ngModel]="selectedSection()"
+              (ngModelChange)="selectSection($event)"
+            >
+              @for (sec of sections; track sec.key) {
+                <option [value]="sec.key">{{ sec.label }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <form class="filter-bar mt-3" (ngSubmit)="applyFilters()">
+          <div class="form-field">
+            <label class="form-label" for="expCompany">Company</label>
             <input
-              id="expSearch"
-              type="search"
+              id="expCompany"
+              type="text"
               class="input"
-              placeholder="Filter IDs, names, fields, sources..."
-              [ngModel]="searchTerm()"
-              (ngModelChange)="searchTerm.set($event)"
+              placeholder="Any company"
+              [ngModel]="companyFilter()"
+              (ngModelChange)="companyFilter.set($event)"
+              name="company"
             />
           </div>
 
           <div class="form-field">
-            <label class="form-label" for="expVerify">Verification</label>
-            <select
-              id="expVerify"
-              class="select"
-              [ngModel]="verificationFilter()"
-              (ngModelChange)="verificationFilter.set($event)"
-            >
-              <option value="all">All</option>
-              <option value="verified">Verified only</option>
-              <option value="unverified">Unverified only</option>
-            </select>
+            <label class="form-label" for="expConfigVersion">Config Version</label>
+            <input
+              id="expConfigVersion"
+              type="text"
+              class="input"
+              placeholder="Any version"
+              [ngModel]="configVersionFilter()"
+              (ngModelChange)="configVersionFilter.set($event)"
+              name="configVersion"
+            />
           </div>
-        </div>
+
+          <div class="form-field">
+            <label class="form-label" for="expContext">Context</label>
+            <input
+              id="expContext"
+              type="text"
+              class="input"
+              placeholder="Any context"
+              [ngModel]="contextFilter()"
+              (ngModelChange)="contextFilter.set($event)"
+              name="context"
+            />
+          </div>
+
+          @if (selectedSection() === 'rules') {
+            <div class="form-field justify-end">
+              <label class="checkbox-label">
+                <input
+                  type="checkbox"
+                  [ngModel]="enabledOnly()"
+                  (ngModelChange)="enabledOnly.set($event); applyFilters()"
+                  name="enabledOnly"
+                />
+                Enabled rules only
+              </label>
+            </div>
+          }
+
+          <div class="filter-actions">
+            <button type="submit" class="btn btn-primary" [disabled]="loadingData()">
+              Apply Filters
+            </button>
+            @if (hasActiveFilters()) {
+              <button
+                type="button"
+                class="btn btn-secondary"
+                [disabled]="loadingData()"
+                (click)="clearFilters()"
+              >
+                Clear
+              </button>
+            }
+          </div>
+        </form>
       </div>
     </div>
 
-    @if (loadingKb()) {
-      <div class="card">
-        <app-loading-state message="Loading knowledge base version..."></app-loading-state>
+    <!-- Section Tabs + Results -->
+    <div class="card">
+      <div class="card-header pb-0">
+        <div class="tabs" role="tablist" aria-label="Knowledge sections">
+          @for (sec of sections; track sec.key) {
+            <button
+              type="button"
+              role="tab"
+              class="tab-btn"
+              [attr.aria-selected]="selectedSection() === sec.key"
+              [class.active]="selectedSection() === sec.key"
+              (click)="selectSection(sec.key)"
+            >
+              {{ sec.label }}
+              @if (selectedSection() === sec.key && !loadingData()) {
+                <span class="tab-count">{{ currentRecordCount() }}</span>
+              }
+            </button>
+          }
+        </div>
       </div>
-    } @else if (definition(); as def) {
-      @if (!def.provenance?.verified) {
-        <div class="alert alert-warning">
-          <div>
-            <strong>Unverified knowledge base:</strong>
-            This version is marked unverified in its provenance metadata.
-            @if (def.provenance?.notes) {
-              <span> {{ def.provenance?.notes }}</span>
-            }
-          </div>
-        </div>
-      }
 
-      <div class="card">
-        <div class="card-header pb-0">
-          <div class="tabs">
-            <button
-              type="button"
-              class="tab-btn"
-              [class.active]="activeTab() === 'components'"
-              (click)="activeTab.set('components')"
-            >
-              Components <span class="tab-count">{{ filteredComponents().length }}</span>
-            </button>
-            <button
-              type="button"
-              class="tab-btn"
-              [class.active]="activeTab() === 'relationships'"
-              (click)="activeTab.set('relationships')"
-            >
-              Relationships <span class="tab-count">{{ filteredRelationships().length }}</span>
-            </button>
-            <button
-              type="button"
-              class="tab-btn"
-              [class.active]="activeTab() === 'rules'"
-              (click)="activeTab.set('rules')"
-            >
-              Rules <span class="tab-count">{{ filteredRules().length }}</span>
-            </button>
-            <button
-              type="button"
-              class="tab-btn"
-              [class.active]="activeTab() === 'provenance'"
-              (click)="activeTab.set('provenance')"
-            >
-              Provenance <span class="tab-count">{{ provenanceEntries().length }}</span>
-            </button>
-            <button
-              type="button"
-              class="tab-btn"
-              [class.active]="activeTab() === 'versions'"
-              (click)="activeTab.set('versions')"
-            >
-              Versions <span class="tab-count">{{ versions().length }}</span>
-            </button>
-          </div>
+      @if (dataError()) {
+        <div class="card-body">
+          <div class="alert alert-danger" role="alert">{{ dataError() }}</div>
         </div>
-
-        @if (activeTab() === 'components') {
+      } @else if (loadingVersions() || loadingData()) {
+        <app-loading-state [message]="'Loading ' + sectionLabel(selectedSection()) + '...'"></app-loading-state>
+      } @else if (currentRecordCount() === 0) {
+        <app-empty-state
+          icon="◇"
+          [title]="'No ' + sectionLabel(selectedSection()) + ' found'"
+          [message]="hasActiveFilters()
+            ? 'No records matched the current scope filters. Try clearing filters or selecting another version.'
+            : 'This knowledge-base version does not contain any normalized records in this section.'"
+        >
+          @if (hasActiveFilters()) {
+            <button type="button" class="btn btn-secondary" (click)="clearFilters()">
+              Clear Filters
+            </button>
+          }
+        </app-empty-state>
+      } @else {
+        <!-- 1. Metadata Records -->
+        @if (selectedSection() === 'metadataRecords') {
           <div class="card-body-flush table-wrap">
             <table class="table">
               <thead>
                 <tr>
-                  <th>Component</th>
-                  <th>Type / Category</th>
-                  <th>Description</th>
-                  <th>Verification</th>
+                  <th>Metadata Code</th>
+                  <th>Object Name</th>
+                  <th>Attribute Code</th>
+                  <th>Field Type</th>
+                  <th>Metadata Type</th>
+                  <th>Company</th>
+                  <th>Version</th>
+                  <th>Context</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
-                @for (comp of filteredComponents(); track comp.id) {
+                @for (row of metadataRecords(); track row.id) {
                   <tr>
                     <td>
-                      <div class="font-semibold">{{ comp.name || comp.id }}</div>
-                      <div class="text-small text-muted mono">{{ comp.id }}</div>
+                      <div class="font-semibold mono text-small">{{ row.metadataCode }}</div>
+                      <div class="text-small text-muted mono">{{ row.id }}</div>
                     </td>
-                    <td>
-                      <span class="tag">{{ comp.type || '—' }}</span>
-                      @if (comp.category) {
-                        <div class="text-small text-muted mt-2">{{ comp.category }}</div>
-                      }
-                    </td>
-                    <td class="desc-cell">{{ comp.description || '—' }}</td>
-                    <td>
-                      <app-status-badge
-                        [label]="comp.provenance?.verified ? 'Verified' : 'Unverified'"
-                        [tone]="comp.provenance?.verified ? 'success' : 'warning'"
-                        [dot]="true"
-                      ></app-status-badge>
-                    </td>
+                    <td>{{ row.objectName || '—' }}</td>
+                    <td class="mono text-small">{{ row.attributeCode || '—' }}</td>
+                    <td class="text-small">{{ row.fieldType || '—' }}</td>
+                    <td class="text-small">{{ row.metadataType || '—' }}</td>
+                    <td class="text-small">{{ row.company || '—' }}</td>
+                    <td class="text-small">{{ row.configVersion || '—' }}</td>
+                    <td class="text-small">{{ row.context || '—' }}</td>
                     <td>
                       <button
                         type="button"
                         class="btn btn-ghost btn-sm"
-                        (click)="toggleExpanded('comp-' + comp.id)"
+                        (click)="toggleExpanded('meta-' + row.id)"
                       >
-                        {{ expandedId() === 'comp-' + comp.id ? 'Hide' : 'Attributes' }}
+                        {{ expandedId() === 'meta-' + row.id ? 'Hide' : 'Details' }}
                       </button>
                     </td>
                   </tr>
-                  @if (expandedId() === 'comp-' + comp.id) {
+                  @if (expandedId() === 'meta-' + row.id) {
                     <tr class="detail-row">
-                      <td colspan="5">
+                      <td colspan="9">
                         <div class="expanded-grid">
                           <div>
-                            <div class="form-label mb-2">Attributes</div>
-                            @if (objectEntries(comp.attributes).length === 0) {
-                              <span class="text-small text-muted">No attributes recorded.</span>
-                            } @else {
+                            <div class="form-label mb-2">Description &amp; Attributes</div>
+                            <p class="text-small mb-2">{{ row.description || 'No description.' }}</p>
+                            @if (objectEntries(row.attributes).length > 0) {
                               <dl class="kv-list">
-                                @for (pair of objectEntries(comp.attributes); track pair[0]) {
+                                @for (pair of objectEntries(row.attributes); track pair[0]) {
                                   <dt class="mono">{{ pair[0] }}</dt>
                                   <dd class="mono">{{ formatFactValue(pair[1]) }}</dd>
                                 }
@@ -228,259 +262,519 @@
                           <div>
                             <div class="form-label mb-2">Provenance</div>
                             <dl class="kv-list">
+                              <dt>Verified</dt>
+                              <dd>{{ row.verified ? 'Yes' : 'No' }}</dd>
                               <dt>Source</dt>
-                              <dd>{{ comp.provenance?.source || '—' }}</dd>
-                              <dt>Type</dt>
-                              <dd>{{ comp.provenance?.sourceType || '—' }}</dd>
+                              <dd>{{ row.provenance?.source || '—' }}</dd>
                               <dt>Reference</dt>
-                              <dd class="mono">{{ comp.provenance?.reference || '—' }}</dd>
-                              <dt>Notes</dt>
-                              <dd>{{ comp.provenance?.notes || '—' }}</dd>
+                              <dd class="mono">{{ row.provenance?.reference || '—' }}</dd>
                             </dl>
                           </div>
                         </div>
                       </td>
                     </tr>
                   }
-                } @empty {
-                  <tr>
-                    <td colspan="5" class="text-muted text-center py-6">No components match your filters.</td>
-                  </tr>
                 }
               </tbody>
             </table>
           </div>
         }
 
-        @if (activeTab() === 'relationships') {
+        <!-- 2. UI Metadata Properties -->
+        @if (selectedSection() === 'uiMetadataProperties') {
           <div class="card-body-flush table-wrap">
             <table class="table">
               <thead>
                 <tr>
-                  <th>Relationship ID</th>
-                  <th>Source → Target</th>
-                  <th>Type</th>
-                  <th>Description</th>
-                  <th>Verification</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (rel of filteredRelationships(); track rel.id) {
-                  <tr>
-                    <td class="mono text-small font-medium">{{ rel.id }}</td>
-                    <td>
-                      <div class="rel-flow">
-                        <span class="code-chip">{{ rel.sourceComponentId }}</span>
-                        <span class="text-muted">→</span>
-                        <span class="code-chip">{{ rel.targetComponentId }}</span>
-                      </div>
-                    </td>
-                    <td>
-                      <app-status-badge
-                        [label]="getRelationshipTypeValue(rel.relationshipType)"
-                        tone="primary"
-                      ></app-status-badge>
-                    </td>
-                    <td class="desc-cell">{{ rel.description || '—' }}</td>
-                    <td>
-                      <app-status-badge
-                        [label]="rel.provenance?.verified ? 'Verified' : 'Unverified'"
-                        [tone]="rel.provenance?.verified ? 'success' : 'warning'"
-                        [dot]="true"
-                      ></app-status-badge>
-                    </td>
-                  </tr>
-                } @empty {
-                  <tr>
-                    <td colspan="5" class="text-muted text-center py-6">No relationships match your filters.</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
-
-        @if (activeTab() === 'rules') {
-          <div class="card-body">
-            <div class="flex items-center justify-between mb-3 wrap gap-2">
-              <span class="text-small text-secondary">
-                Inspect rule conditions, expected facts, conclusions, and recommendations.
-              </span>
-              <select
-                class="select"
-                style="max-width: 180px"
-                [ngModel]="severityFilter()"
-                (ngModelChange)="severityFilter.set($event)"
-                aria-label="Filter rules by severity"
-              >
-                <option value="ALL">All severities</option>
-                <option value="CRITICAL">Critical</option>
-                <option value="ERROR">Error</option>
-                <option value="WARNING">Warning</option>
-                <option value="INFO">Info</option>
-              </select>
-            </div>
-
-            <div class="rules-list">
-              @for (rule of filteredRules(); track rule.id) {
-                <article class="rule-card">
-                  <div class="rule-card-header">
-                    <div>
-                      <div class="flex items-center gap-2 wrap">
-                        <span class="code-chip">{{ rule.id }}</span>
-                        <app-status-badge
-                          [label]="rule.severity"
-                          [tone]="severityTone(rule.severity)"
-                        ></app-status-badge>
-                        <app-status-badge
-                          [label]="rule.enabled ? 'Enabled' : 'Disabled'"
-                          [tone]="rule.enabled ? 'success' : 'neutral'"
-                        ></app-status-badge>
-                        <app-status-badge
-                          [label]="rule.provenance?.verified ? 'Verified' : 'Unverified'"
-                          [tone]="rule.provenance?.verified ? 'success' : 'warning'"
-                        ></app-status-badge>
-                      </div>
-                      <h3 class="rule-title mt-2">{{ rule.name || rule.id }}</h3>
-                      @if (rule.description) {
-                        <p class="text-small text-secondary">{{ rule.description }}</p>
-                      }
-                    </div>
-                  </div>
-
-                  <div class="rule-sections">
-                    <div>
-                      <div class="form-label mb-2">Conditions ({{ rule.conditions.length }})</div>
-                      <ul class="cond-list">
-                        @for (cond of rule.conditions; track $index) {
-                          <li>
-                            <span class="mono">{{ cond.field }}</span>
-                            <app-status-badge [label]="getOperatorCode(cond.operator)" tone="neutral"></app-status-badge>
-                            @if (cond.expectedValue !== undefined && cond.expectedValue !== null) {
-                              <span class="code-chip">{{ formatFactValue(cond.expectedValue) }}</span>
-                            }
-                          </li>
-                        }
-                      </ul>
-                    </div>
-
-                    <div>
-                      <div class="form-label mb-2">Conclusion &amp; Guidance</div>
-                      @if (rule.conclusion) {
-                        <div class="text-small">
-                          <span class="code-chip">{{ rule.conclusion.code }}</span>
-                          <span class="ml-2">{{ rule.conclusion.message }}</span>
-                        </div>
-                        @if (rule.conclusion.derivedFactName) {
-                          <div class="text-small text-muted mt-2">
-                            Derives fact: <span class="mono">{{ rule.conclusion.derivedFactName }} = {{ formatFactValue(rule.conclusion.derivedFactValue) }}</span>
-                          </div>
-                        }
-                      }
-                      @if (rule.recommendation) {
-                        <div class="text-small text-secondary mt-2">
-                          <strong>Recommendation:</strong> {{ rule.recommendation }}
-                        </div>
-                      }
-                    </div>
-                  </div>
-                </article>
-              } @empty {
-                <p class="text-muted text-small">No diagnostic rules match your filters.</p>
-              }
-            </div>
-          </div>
-        }
-
-        @if (activeTab() === 'provenance') {
-          <div class="card-body-flush table-wrap">
-            <table class="table">
-              <thead>
-                <tr>
-                  <th>Scope</th>
-                  <th>Identifier</th>
-                  <th>Source</th>
-                  <th>Source Type</th>
-                  <th>Reference</th>
-                  <th>Verification</th>
-                  <th>Notes</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (entry of provenanceEntries(); track entry.scope + '-' + entry.id) {
-                  <tr>
-                    <td><span class="tag">{{ entry.scope }}</span></td>
-                    <td>
-                      <div class="font-medium">{{ entry.label }}</div>
-                      <div class="text-small text-muted mono">{{ entry.id }}</div>
-                    </td>
-                    <td>{{ entry.provenance?.source || '—' }}</td>
-                    <td class="text-small">{{ entry.provenance?.sourceType || '—' }}</td>
-                    <td class="mono text-small">{{ entry.provenance?.reference || '—' }}</td>
-                    <td>
-                      <app-status-badge
-                        [label]="entry.provenance?.verified ? 'Verified' : 'Unverified'"
-                        [tone]="entry.provenance?.verified ? 'success' : 'warning'"
-                        [dot]="true"
-                      ></app-status-badge>
-                    </td>
-                    <td class="desc-cell">{{ entry.provenance?.notes || '—' }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
-
-        @if (activeTab() === 'versions') {
-          <div class="card-body-flush table-wrap">
-            <table class="table">
-              <thead>
-                <tr>
+                  <th>Metadata Code</th>
+                  <th>Property Name</th>
+                  <th>Property Value</th>
+                  <th>Context</th>
                   <th>Version</th>
-                  <th>Knowledge Version</th>
-                  <th>Verification</th>
-                  <th>Created</th>
+                  <th>Company</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of uiProperties(); track row.id) {
+                  <tr>
+                    <td>
+                      <div class="font-semibold mono text-small">{{ row.metadataCode }}</div>
+                      <div class="text-small text-muted mono">{{ row.id }}</div>
+                    </td>
+                    <td class="mono text-small font-medium">{{ row.propertyCode }}</td>
+                    <td class="mono text-small">{{ row.propertyValue || '—' }}</td>
+                    <td class="text-small">{{ row.context || '—' }}</td>
+                    <td class="text-small">{{ row.configVersion || '—' }}</td>
+                    <td class="text-small">{{ row.company || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <!-- 3. Data Elements -->
+        @if (selectedSection() === 'dataElements') {
+          <div class="card-body-flush table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Attribute Code</th>
+                  <th>Attribute Type</th>
+                  <th>Entity Field Type</th>
+                  <th>Parent Element</th>
+                  <th>Lookup Code</th>
+                  <th>Company</th>
+                  <th>Version</th>
+                  <th>Context</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of dataElements(); track row.id) {
+                  <tr>
+                    <td>
+                      <div class="font-semibold mono text-small">{{ row.attributeCode }}</div>
+                      <div class="text-small text-muted mono">{{ row.id }}</div>
+                    </td>
+                    <td class="text-small">{{ row.attributeType || '—' }}</td>
+                    <td class="text-small">{{ row.entityFieldType || '—' }}</td>
+                    <td class="mono text-small">{{ row.parentDataElement || '—' }}</td>
+                    <td class="mono text-small">{{ row.lookupCode || '—' }}</td>
+                    <td class="text-small">{{ row.company || '—' }}</td>
+                    <td class="text-small">{{ row.configVersion || '—' }}</td>
+                    <td class="text-small">{{ row.context || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <!-- 4. Labels -->
+        @if (selectedSection() === 'labels') {
+          <div class="card-body-flush table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Label Key</th>
+                  <th>Source Code</th>
+                  <th>Translations</th>
+                  <th>Company</th>
+                  <th>Version</th>
+                  <th>Context</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
-                @for (ver of versions(); track ver.versionNumber) {
-                  <tr [class.active-row]="ver.versionNumber === selectedVersion()">
+                @for (row of labels(); track row.id) {
+                  <tr>
                     <td>
-                      <span class="code-chip">v{{ ver.versionNumber }}</span>
-                      @if (ver.current) {
-                        <app-status-badge label="Current" tone="primary" class="ml-2"></app-status-badge>
-                      }
+                      <div class="font-semibold mono text-small">{{ row.labelKey }}</div>
+                      <div class="text-small text-muted mono">{{ row.id }}</div>
                     </td>
-                    <td class="mono">{{ ver.knowledgeVersion || '—' }}</td>
+                    <td class="mono text-small">{{ row.sourceCode || '—' }}</td>
+                    <td>{{ row.translations.length }}</td>
+                    <td class="text-small">{{ row.company || '—' }}</td>
+                    <td class="text-small">{{ row.configVersion || '—' }}</td>
+                    <td class="text-small">{{ row.context || '—' }}</td>
                     <td>
-                      <app-status-badge
-                        [label]="ver.verified ? 'Verified' : 'Unverified'"
-                        [tone]="ver.verified ? 'success' : 'warning'"
-                        [dot]="true"
-                      ></app-status-badge>
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-sm"
+                        (click)="toggleExpanded('lbl-' + row.id)"
+                      >
+                        {{ expandedId() === 'lbl-' + row.id ? 'Hide' : 'Translations' }}
+                      </button>
                     </td>
-                    <td class="text-small text-muted">{{ formatDateTime(ver.createdAt) }}</td>
+                  </tr>
+                  @if (expandedId() === 'lbl-' + row.id) {
+                    <tr class="detail-row">
+                      <td colspan="7">
+                        @if (row.translations.length === 0) {
+                          <span class="text-small text-muted">No translations recorded.</span>
+                        } @else {
+                          <div class="table-wrap">
+                            <table class="table nested-table">
+                              <thead>
+                                <tr>
+                                  <th>Language</th>
+                                  <th>Value</th>
+                                  <th>Tooltip</th>
+                                  <th>Company</th>
+                                  <th>Version</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                @for (t of row.translations; track $index) {
+                                  <tr>
+                                    <td class="mono text-small">{{ t.language }}</td>
+                                    <td>{{ t.value }}</td>
+                                    <td class="text-small text-muted">{{ t.tooltip || '—' }}</td>
+                                    <td class="text-small">{{ t.company || '—' }}</td>
+                                    <td class="text-small">{{ t.configVersion || '—' }}</td>
+                                  </tr>
+                                }
+                              </tbody>
+                            </table>
+                          </div>
+                        }
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <!-- 5. Lookups -->
+        @if (selectedSection() === 'lookups') {
+          <div class="card-body-flush table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Lookup Key</th>
+                  <th>Lookup Type</th>
+                  <th>Entity Name</th>
+                  <th>Description</th>
+                  <th>Company</th>
+                  <th>Version</th>
+                  <th>Context</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of lookups(); track row.id) {
+                  <tr>
                     <td>
-                      <div class="table-actions">
-                        <button
-                          type="button"
-                          class="btn btn-secondary btn-sm"
-                          [disabled]="ver.versionNumber === selectedVersion()"
-                          (click)="selectVersion(ver.versionNumber)"
-                        >
-                          {{ ver.versionNumber === selectedVersion() ? 'Viewing' : 'Load Version' }}
-                        </button>
-                      </div>
+                      <div class="font-semibold mono text-small">{{ row.lookupKey }}</div>
+                      <div class="text-small text-muted mono">{{ row.id }}</div>
                     </td>
+                    <td class="text-small">{{ row.lookupType || '—' }}</td>
+                    <td class="mono text-small">{{ row.entityName || '—' }}</td>
+                    <td class="desc-cell">{{ row.description || '—' }}</td>
+                    <td class="text-small">{{ row.company || '—' }}</td>
+                    <td class="text-small">{{ row.configVersion || '—' }}</td>
+                    <td class="text-small">{{ row.context || '—' }}</td>
                   </tr>
                 }
               </tbody>
             </table>
           </div>
         }
-      </div>
-    }
+
+        <!-- 6. Lookup Data Groups -->
+        @if (selectedSection() === 'lookupDataGroups') {
+          <div class="card-body-flush table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Lookup Key</th>
+                  <th>Values</th>
+                  <th>Description</th>
+                  <th>Company</th>
+                  <th>Version</th>
+                  <th>Context</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of lookupDataGroups(); track row.id) {
+                  <tr>
+                    <td>
+                      <div class="font-semibold mono text-small">{{ row.lookupKey }}</div>
+                      <div class="text-small text-muted mono">{{ row.id }}</div>
+                    </td>
+                    <td>{{ row.values.length }}</td>
+                    <td class="desc-cell">{{ row.description || '—' }}</td>
+                    <td class="text-small">{{ row.company || '—' }}</td>
+                    <td class="text-small">{{ row.configVersion || '—' }}</td>
+                    <td class="text-small">{{ row.context || '—' }}</td>
+                    <td>
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-sm"
+                        (click)="toggleExpanded('ld-' + row.id)"
+                      >
+                        {{ expandedId() === 'ld-' + row.id ? 'Hide' : 'Values' }}
+                      </button>
+                    </td>
+                  </tr>
+                  @if (expandedId() === 'ld-' + row.id) {
+                    <tr class="detail-row">
+                      <td colspan="7">
+                        @if (row.values.length === 0) {
+                          <span class="text-small text-muted">No lookup values in this group.</span>
+                        } @else {
+                          <div class="table-wrap">
+                            <table class="table nested-table">
+                              <thead>
+                                <tr>
+                                  <th>Code</th>
+                                  <th>Label</th>
+                                  <th>Default</th>
+                                  <th>Sort</th>
+                                  <th>Company</th>
+                                  <th>Version</th>
+                                  <th>Context</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                @for (v of row.values; track $index) {
+                                  <tr>
+                                    <td class="mono text-small font-medium">{{ v.code }}</td>
+                                    <td>{{ v.label || '—' }}</td>
+                                    <td class="text-small">{{ v.defaultFlag || '—' }}</td>
+                                    <td class="text-small">{{ v.sortOrder ?? '—' }}</td>
+                                    <td class="text-small">{{ v.company || '—' }}</td>
+                                    <td class="text-small">{{ v.configVersion || '—' }}</td>
+                                    <td class="text-small">{{ v.context || '—' }}</td>
+                                  </tr>
+                                }
+                              </tbody>
+                            </table>
+                          </div>
+                        }
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <!-- 7. Relationships -->
+        @if (selectedSection() === 'relationships') {
+          <div class="card-body-flush table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Source</th>
+                  <th>Relationship Type</th>
+                  <th>Target</th>
+                  <th>Company</th>
+                  <th>Version</th>
+                  <th>Context</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (rel of relationships(); track rel.id) {
+                  <tr>
+                    <td>
+                      <div class="mono text-small font-medium">{{ rel.sourceRef }}</div>
+                      <div class="text-small text-muted">{{ rel.sourceSection }}</div>
+                    </td>
+                    <td>
+                      <app-status-badge [label]="rel.relationshipType" tone="primary"></app-status-badge>
+                    </td>
+                    <td>
+                      <div class="mono text-small font-medium">{{ rel.targetRef }}</div>
+                      <div class="text-small text-muted">{{ rel.targetSection }}</div>
+                    </td>
+                    <td class="text-small">{{ rel.company || '—' }}</td>
+                    <td class="text-small">{{ rel.configVersion || '—' }}</td>
+                    <td class="text-small">{{ rel.context || '—' }}</td>
+                    <td>
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-sm"
+                        (click)="toggleExpanded('rel-' + rel.id)"
+                      >
+                        {{ expandedId() === 'rel-' + rel.id ? 'Hide' : 'Details' }}
+                      </button>
+                    </td>
+                  </tr>
+                  @if (expandedId() === 'rel-' + rel.id) {
+                    <tr class="detail-row">
+                      <td colspan="7">
+                        <div class="expanded-grid">
+                          <div>
+                            <div class="form-label mb-2">Relationship Info</div>
+                            <dl class="kv-list">
+                              <dt>ID</dt>
+                              <dd class="mono">{{ rel.id }}</dd>
+                              <dt>Description</dt>
+                              <dd>{{ rel.description || '—' }}</dd>
+                              <dt>Verified</dt>
+                              <dd>{{ rel.verified ? 'Yes' : 'No' }}</dd>
+                              <dt>Source</dt>
+                              <dd>{{ rel.provenance?.source || '—' }}</dd>
+                            </dl>
+                          </div>
+                          <div>
+                            <div class="form-label mb-2">Conditions ({{ rel.conditions.length }})</div>
+                            @if (rel.conditions.length === 0) {
+                              <span class="text-small text-muted">Unconditional relationship.</span>
+                            } @else {
+                              <ul class="cond-list">
+                                @for (cond of rel.conditions; track $index) {
+                                  <li class="mono text-small">{{ formatCondition(cond) }}</li>
+                                }
+                              </ul>
+                            }
+                            @if (objectEntries(rel.metadata).length > 0) {
+                              <div class="form-label mt-3 mb-2">Metadata</div>
+                              <dl class="kv-list">
+                                @for (pair of objectEntries(rel.metadata); track pair[0]) {
+                                  <dt class="mono">{{ pair[0] }}</dt>
+                                  <dd class="mono">{{ formatFactValue(pair[1]) }}</dd>
+                                }
+                              </dl>
+                            }
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <!-- 8. Rules -->
+        @if (selectedSection() === 'rules') {
+          <div class="card-body-flush table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Rule ID</th>
+                  <th>Name</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                  <th>Severity</th>
+                  <th>Conditions</th>
+                  <th>Conclusions</th>
+                  <th>Applicability</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (rule of rules(); track rule.definition.id) {
+                  <tr>
+                    <td class="mono text-small font-medium">{{ rule.definition.id }}</td>
+                    <td>
+                      <div class="font-semibold">{{ rule.definition.name || rule.definition.id }}</div>
+                      @if (rule.definition.description) {
+                        <div class="text-small text-muted desc-cell">{{ rule.definition.description }}</div>
+                      }
+                    </td>
+                    <td><span class="code-chip">{{ rule.priority }}</span></td>
+                    <td>
+                      <app-status-badge
+                        [label]="rule.definition.enabled ? 'Enabled' : 'Disabled'"
+                        [tone]="rule.definition.enabled ? 'success' : 'neutral'"
+                      ></app-status-badge>
+                    </td>
+                    <td>
+                      <app-status-badge
+                        [label]="rule.definition.severity"
+                        [tone]="severityTone(rule.definition.severity)"
+                      ></app-status-badge>
+                    </td>
+                    <td>{{ rule.definition.conditions.length }}</td>
+                    <td>{{ rule.allConclusions.length }}</td>
+                    <td class="text-small">
+                      @if (rule.company || rule.configVersion || rule.context) {
+                        <div>{{ rule.company || 'All companies' }}</div>
+                        <div class="text-muted">
+                          {{ rule.configVersion || 'All versions' }} · {{ rule.context || 'All contexts' }}
+                        </div>
+                      } @else {
+                        <span class="text-muted">Global</span>
+                      }
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-sm"
+                        (click)="toggleExpanded('rule-' + rule.definition.id)"
+                      >
+                        {{ expandedId() === 'rule-' + rule.definition.id ? 'Hide' : 'Details' }}
+                      </button>
+                    </td>
+                  </tr>
+                  @if (expandedId() === 'rule-' + rule.definition.id) {
+                    <tr class="detail-row">
+                      <td colspan="9">
+                        <div class="expanded-grid">
+                          <div>
+                            <div class="form-label mb-2">Conditions ({{ rule.definition.conditions.length }})</div>
+                            @if (rule.definition.conditions.length === 0) {
+                              <span class="text-small text-muted">No conditions defined.</span>
+                            } @else {
+                              <ul class="cond-list">
+                                @for (cond of rule.definition.conditions; track $index) {
+                                  <li>
+                                    <span class="mono">{{ cond.field }}</span>
+                                    <app-status-badge
+                                      [label]="getOperatorCode(cond.operator)"
+                                      tone="neutral"
+                                    ></app-status-badge>
+                                    @if (cond.expectedValue !== undefined && cond.expectedValue !== null) {
+                                      <span class="code-chip">{{ formatFactValue(cond.expectedValue) }}</span>
+                                    }
+                                    @if (cond.description) {
+                                      <span class="text-small text-muted">— {{ cond.description }}</span>
+                                    }
+                                  </li>
+                                }
+                              </ul>
+                            }
+                          </div>
+
+                          <div>
+                            <div class="form-label mb-2">Conclusions ({{ rule.allConclusions.length }})</div>
+                            @if (rule.allConclusions.length === 0) {
+                              <span class="text-small text-muted">No conclusions defined.</span>
+                            } @else {
+                              <ul class="cond-list">
+                                @for (con of rule.allConclusions; track $index) {
+                                  <li class="conclusion-item">
+                                    <div class="flex items-center gap-2 wrap">
+                                      <span class="code-chip">{{ con.code }}</span>
+                                      @if (con.severity) {
+                                        <app-status-badge
+                                          [label]="con.severity"
+                                          [tone]="severityTone(con.severity)"
+                                        ></app-status-badge>
+                                      }
+                                    </div>
+                                    @if (con.message) {
+                                      <div class="text-small">{{ con.message }}</div>
+                                    }
+                                    @if (con.derivedFactName) {
+                                      <div class="text-small text-muted mono">
+                                        Derives {{ con.derivedFactName }} = {{ formatFactValue(con.derivedFactValue) }}
+                                      </div>
+                                    }
+                                  </li>
+                                }
+                              </ul>
+                            }
+
+                            @if (rule.definition.explanation) {
+                              <div class="text-small mt-3">
+                                <strong>Explanation:</strong> {{ rule.definition.explanation }}
+                              </div>
+                            }
+                            @if (rule.definition.recommendation) {
+                              <div class="text-small mt-2">
+                                <strong>Recommendation:</strong> {{ rule.definition.recommendation }}
+                              </div>
+                            }
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+    </div>
   }
 </div>

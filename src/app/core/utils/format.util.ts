@@ -267,3 +267,84 @@ export function buildFriendlyConclusionText(
   }
   return humanizeEnum(conclusionCode);
 }
+
+export function formatFileSize(bytes: number | null | undefined): string {
+  if (bytes === null || bytes === undefined || Number.isNaN(bytes) || bytes < 0) {
+    return '—';
+  }
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  const kb = bytes / 1024;
+  if (kb < 1024) {
+    return `${kb < 10 ? kb.toFixed(1) : Math.round(kb)} KB`;
+  }
+  const mb = kb / 1024;
+  return `${mb.toFixed(2)} MB`;
+}
+
+export function formatDuration(
+  startedAt: string | null | undefined,
+  completedAt: string | null | undefined,
+): string {
+  if (!startedAt || !completedAt) {
+    return '—';
+  }
+  const start = new Date(startedAt).getTime();
+  const end = new Date(completedAt).getTime();
+  if (Number.isNaN(start) || Number.isNaN(end) || end < start) {
+    return '—';
+  }
+  const diffMs = end - start;
+  if (diffMs < 1000) {
+    return `${diffMs} ms`;
+  }
+  const seconds = diffMs / 1000;
+  if (seconds < 60) {
+    return `${seconds.toFixed(1)} s`;
+  }
+  const mins = Math.floor(seconds / 60);
+  const remSec = Math.round(seconds % 60);
+  return `${mins}m ${remSec}s`;
+}
+
+export function describeApiError(error: unknown, fallback = 'An unexpected error occurred.'): string {
+  if (error && typeof error === 'object' && 'status' in error && 'code' in error) {
+    const apiErr = error as { status: number; code: string; message?: string };
+    if (apiErr.status === 0 || apiErr.code === 'BACKEND_UNREACHABLE') {
+      return 'Unable to reach the backend server. Ensure the Spring Boot service is running and try again.';
+    }
+    if (apiErr.status === 401 || apiErr.code === 'UNAUTHENTICATED') {
+      return 'Your session has expired or you are not signed in. Please sign in again.';
+    }
+    if (apiErr.status === 403 || apiErr.code === 'ACCESS_DENIED') {
+      return 'You do not have permission to perform this action.';
+    }
+    if (apiErr.status === 409) {
+      return apiErr.message || 'This action conflicts with the current state of the batch or knowledge base.';
+    }
+    if (apiErr.message && apiErr.message.trim().length > 0) {
+      return apiErr.message;
+    }
+  }
+  if (error instanceof Error && error.message.trim().length > 0) {
+    return error.message;
+  }
+  return fallback;
+}
+
+export function isXmlFile(file: File): boolean {
+  const lower = file.name.toLowerCase();
+  if (!lower.endsWith('.xml')) {
+    return false;
+  }
+  if (
+    file.type &&
+    file.type !== 'text/xml' &&
+    file.type !== 'application/xml' &&
+    file.type !== 'application/xhtml+xml'
+  ) {
+    return false;
+  }
+  return true;
+}

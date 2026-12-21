@@ -27,9 +27,9 @@ export class TrainerLayoutComponent {
   protected readonly navItems: NavLinkItem[] = [
     { label: 'Dashboard', route: '/trainer/dashboard', exact: true },
     { label: 'Knowledge Bases', route: '/trainer/knowledge-bases' },
-    { label: 'Add Knowledge', route: '/trainer/add-knowledge' },
+    { label: 'XML Batch Imports', route: '/trainer/batch-imports' },
     { label: 'Knowledge Explorer', route: '/trainer/knowledge-explorer' },
-    { label: 'Settings', route: '/trainer/settings' },
+    { label: 'Account', route: '/trainer/settings' },
   ];
 
   protected logout(): void {

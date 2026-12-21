@@ -36,6 +36,12 @@ export class KnowledgeBaseService {
     );
   }
 
+  getActiveVersion(id: string): Observable<KnowledgeBaseVersionInfo> {
+    return this.http.get<KnowledgeBaseVersionInfo>(
+      `${this.baseUrl}/${encodeURIComponent(id)}/active-version`,
+    );
+  }
+
   register(payload: KnowledgeBaseUploadRequest): Observable<KnowledgeBaseVersionRecord> {
     return this.http.post<KnowledgeBaseVersionRecord>(this.baseUrl, payload);
   }
