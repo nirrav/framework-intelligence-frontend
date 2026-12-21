@@ -1,0 +1,174 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { Observable, catchError, map, of, switchMap, tap, throwError } from 'rxjs';
+import { API_CONFIG } from '../config/api.config';
+import { FieApiError } from '../interceptors/api-error.interceptor';
+import {
+  CsrfResponse,
+  LoginRequest,
+  LogoutResponse,
+  SessionStatusResponse,
+  UserProfileResponse,
+  UserRole,
+  isSupportedUserRole,
+} from '../models/auth.models';
+
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly http = inject(HttpClient);
+
+  private readonly userSignal = signal<UserProfileResponse | null>(null);
+  private readonly sessionSignal = signal<SessionStatusResponse | null>(null);
+  private readonly initializedSignal = signal(false);
+
+  readonly user = this.userSignal.asReadonly();
+  readonly session = this.sessionSignal.asReadonly();
+  readonly expiresAt = computed(
+    () => this.sessionSignal()?.expiresAt ?? this.userSignal()?.sessionExpiresAt ?? null,
+  );
+  readonly initialized = this.initializedSignal.asReadonly();
+  readonly isAuthenticated = computed(() => this.userSignal() !== null);
+  readonly role = computed<UserRole | null>(() => this.userSignal()?.role ?? null);
+
+  ensureCsrfToken(): Observable<CsrfResponse> {
+    return this.http.get<CsrfResponse>(API_CONFIG.endpoints.auth.csrf, {
+      withCredentials: true,
+    });
+  }
+
+  /**
+   * Authenticates using only credentials accepted by the backend (`usernameOrEmail`, `password`).
+   * Validates that the backend returns a supported authoritative role before accepting the session.
+   */
+  login(usernameOrEmail: string, password: string): Observable<UserProfileResponse> {
+    const payload: LoginRequest = { usernameOrEmail, password };
+    return this.ensureCsrfToken().pipe(
+      switchMap(() =>
+        this.http.post<UserProfileResponse>(API_CONFIG.endpoints.auth.login, payload, {
+          withCredentials: true,
+        }),
+      ),
+      switchMap((profile) => {
+        const rawRole: unknown = profile?.role;
+        if (!rawRole) {
+          return this.logout().pipe(
+            switchMap(() =>
+              throwError(
+                () =>
+                  new FieApiError({
+                    status: 500,
+                    code: 'MISSING_ROLE',
+                    message:
+                      'Authentication succeeded, but the server response did not include an account role.',
+                    details: [],
+                  }),
+              ),
+            ),
+          );
+        }
+
+        if (!isSupportedUserRole(rawRole)) {
+          return this.logout().pipe(
+            switchMap(() =>
+              throwError(
+                () =>
+                  new FieApiError({
+                    status: 403,
+                    code: 'UNSUPPORTED_ROLE',
+                    message: `Your account role ("${String(rawRole)}") is not supported in this application.`,
+                    details: [],
+                  }),
+              ),
+            ),
+          );
+        }
+
+        this.userSignal.set(profile);
+        this.initializedSignal.set(true);
+        return this.refreshSessionStatus().pipe(
+          map(() => profile),
+          catchError(() => of(profile)),
+        );
+      }),
+    );
+  }
+
+  restoreSession(): Observable<UserProfileResponse | null> {
+    if (this.initializedSignal() && this.userSignal()) {
+      return of(this.userSignal());
+    }
+    return this.ensureCsrfToken().pipe(
+      catchError(() => of(null)),
+      switchMap(() =>
+        this.http
+          .get<UserProfileResponse>(API_CONFIG.endpoints.auth.me, {
+            withCredentials: true,
+          })
+          .pipe(
+            switchMap((profile) => {
+              if (!isSupportedUserRole(profile?.role)) {
+                this.clearLocalState();
+                this.initializedSignal.set(true);
+                return of(null);
+              }
+              this.userSignal.set(profile);
+              this.initializedSignal.set(true);
+              return this.refreshSessionStatus().pipe(
+                map(() => profile),
+                catchError(() => of(profile)),
+              );
+            }),
+            catchError(() => {
+              this.clearLocalState();
+              this.initializedSignal.set(true);
+              return of(null);
+            }),
+          ),
+      ),
+    );
+  }
+
+  refreshSessionStatus(): Observable<SessionStatusResponse> {
+    return this.http
+      .get<SessionStatusResponse>(API_CONFIG.endpoints.auth.session, {
+        withCredentials: true,
+      })
+      .pipe(tap((status) => this.sessionSignal.set(status)));
+  }
+
+  logout(): Observable<LogoutResponse | null> {
+    return this.ensureCsrfToken().pipe(
+      catchError(() => of(null)),
+      switchMap(() =>
+        this.http
+          .post<LogoutResponse>(API_CONFIG.endpoints.auth.logout, {}, { withCredentials: true })
+          .pipe(
+            tap(() => this.clearLocalState()),
+            catchError(() => {
+              this.clearLocalState();
+              return of(null);
+            }),
+          ),
+      ),
+    );
+  }
+
+  handleSessionExpired(): void {
+    this.clearLocalState();
+  }
+
+  homeRouteForRole(role: UserRole | null | undefined): string | null {
+    if (role === 'TRAINER') {
+      return '/trainer/dashboard';
+    }
+    if (role === 'LEARNER' || role === 'DEVELOPER') {
+      return '/learner/dashboard';
+    }
+    return null;
+  }
+
+  private clearLocalState(): void {
+    this.userSignal.set(null);
+    this.sessionSignal.set(null);
+  }
+}

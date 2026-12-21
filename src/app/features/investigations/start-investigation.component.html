@@ -1,0 +1,149 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Start Investigation</h1>
+      <p class="page-subtitle">
+        Step 1 of 5 — Choose the knowledge base version to use and describe the problem you are
+        investigating.
+      </p>
+    </div>
+    <a class="btn btn-secondary" routerLink="/investigations">← Back to Investigations</a>
+  </div>
+
+  <div class="stepper-bar" aria-label="Investigation steps">
+    <div class="step active"><span class="step-num">1</span> Start</div>
+    <div class="step"><span class="step-num">2</span> Information</div>
+    <div class="step"><span class="step-num">3</span> Run Diagnosis</div>
+    <div class="step"><span class="step-num">4</span> Results</div>
+    <div class="step"><span class="step-num">5</span> Explanation</div>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-danger" role="alert">{{ error() }}</div>
+  }
+
+  @if (loadingKbs()) {
+    <div class="card">
+      <app-loading-state message="Loading available knowledge bases..."></app-loading-state>
+    </div>
+  } @else if (knowledgeBases().length === 0) {
+    <div class="card">
+      <app-empty-state
+        icon="▤"
+        title="No knowledge bases available"
+        message="Ask a trainer to register a knowledge base before starting an investigation."
+      >
+        <a class="btn btn-primary" routerLink="/knowledge-configurator">Go to Knowledge Configurator</a>
+      </app-empty-state>
+    </div>
+  } @else {
+    <div class="card">
+      <form class="card-body" [formGroup]="form" (ngSubmit)="submit()">
+        <div class="form-grid">
+          <div class="form-field">
+            <label class="form-label" for="kbSelect">
+              Knowledge Base <span class="required">*</span>
+            </label>
+            <select
+              id="kbSelect"
+              class="select"
+              formControlName="knowledgeBaseId"
+              (change)="onKnowledgeBaseChange($any($event.target).value)"
+            >
+              @for (kb of knowledgeBases(); track kb.id) {
+                <option [value]="kb.id">
+                  {{ kb.name || kb.id }} ({{ kb.verified ? 'Verified' : 'Unverified' }})
+                </option>
+              }
+            </select>
+            @if (selectedKb(); as kb) {
+              <span class="form-hint">{{ kb.description || 'No description provided.' }}</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="versionSelect">
+              Version <span class="required">*</span>
+            </label>
+            <select
+              id="versionSelect"
+              class="select"
+              formControlName="knowledgeBaseVersion"
+              [disabled]="loadingVersions()"
+            >
+              @for (ver of versions(); track ver.versionNumber) {
+                <option [value]="ver.versionNumber">
+                  Version {{ ver.versionNumber }}{{ ver.current ? ' (Latest)' : '' }} —
+                  {{ ver.verified ? 'Verified' : 'Unverified' }}
+                </option>
+              }
+            </select>
+            @if (selectedVersionInfo(); as ver) {
+              <div class="flex items-center gap-2 mt-2">
+                <app-status-badge
+                  [label]="ver.verified ? 'Verified Knowledge' : 'Unverified Knowledge'"
+                  [tone]="ver.verified ? 'success' : 'warning'"
+                  [dot]="true"
+                ></app-status-badge>
+                <span class="text-small text-muted">
+                  Added {{ formatDateTime(ver.createdAt) }}
+                </span>
+              </div>
+            }
+          </div>
+
+          @if (selectedVersionInfo() && !selectedVersionInfo()?.verified) {
+            <div class="form-field form-field-full">
+              <div class="alert alert-warning">
+                <div>
+                  <strong>Heads up:</strong> The selected knowledge base version is marked as
+                  unverified. Findings should be double-checked with a framework specialist before
+                  making production changes.
+                </div>
+              </div>
+            </div>
+          }
+
+          <div class="form-field form-field-full">
+            <label class="form-label" for="invName">
+              Investigation Title <span class="required">*</span>
+            </label>
+            <input
+              id="invName"
+              type="text"
+              class="input"
+              placeholder="e.g. Missing First Name label on Party screen"
+              formControlName="name"
+            />
+            @if (form.controls.name.touched && form.controls.name.invalid) {
+              <span class="form-error">Please enter a clear title for this investigation.</span>
+            }
+          </div>
+
+          <div class="form-field form-field-full">
+            <label class="form-label" for="invDesc">Description</label>
+            <textarea
+              id="invDesc"
+              class="textarea"
+              rows="4"
+              placeholder="Briefly describe the symptom, screen, field, company, or version you are checking."
+              formControlName="description"
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="form-actions mt-4">
+          <a class="btn btn-secondary" routerLink="/investigations">Cancel</a>
+          <button type="submit" class="btn btn-primary btn-lg" [disabled]="submitting() || loadingVersions()">
+            @if (submitting()) {
+              <span class="spinner spinner-light"></span>
+              Creating Investigation...
+            } @else {
+              Create &amp; Continue to Information →
+            }
+          </button>
+        </div>
+      </form>
+    </div>
+  }
+</div>

@@ -1,0 +1,217 @@
+.back-link {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fie-text-secondary);
+}
+
+.workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.guided-fields-list,
+.findings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.guided-field-card {
+  border: 1px solid var(--fie-border);
+  border-radius: var(--fie-radius);
+  padding: 14px 16px;
+  background: var(--fie-surface-subtle);
+}
+
+.guided-field-card.has-value {
+  border-color: var(--fie-primary-border);
+  background: var(--fie-surface);
+}
+
+.guided-field-head,
+.fact-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.guided-field-controls,
+.fact-item-actions,
+.evidence-chips,
+.chip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.guided-field-controls {
+  margin-top: 12px;
+}
+
+.bool-group {
+  display: flex;
+  gap: 6px;
+}
+
+.value-input-col {
+  flex: 1;
+  min-width: 210px;
+}
+
+.chip-row {
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.quick-chip {
+  padding: 2px 9px;
+  font-size: 11.5px;
+  font-family: var(--fie-font-mono);
+  background: var(--fie-surface);
+  border: 1px solid var(--fie-border-strong);
+  border-radius: 999px;
+  cursor: pointer;
+  color: var(--fie-text-secondary);
+}
+
+.quick-chip:hover {
+  border-color: var(--fie-primary);
+  color: var(--fie-primary);
+}
+
+.checkbox-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fie-text-secondary);
+  white-space: nowrap;
+}
+
+.tiny-details {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--fie-text-muted);
+}
+
+.tiny-details summary {
+  cursor: pointer;
+}
+
+.fact-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.fact-item {
+  border: 1px solid var(--fie-border);
+  border-radius: var(--fie-radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  background: var(--fie-surface-subtle);
+}
+
+.fact-item-rejected {
+  opacity: 0.72;
+}
+
+.fact-item-actions {
+  margin-top: 8px;
+  gap: 6px;
+}
+
+.text-danger {
+  color: var(--fie-danger-text);
+}
+
+.run-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px;
+  border-radius: var(--fie-radius);
+  border: 1px solid var(--fie-primary-border);
+  background: var(--fie-primary-soft);
+  flex-wrap: wrap;
+}
+
+.finding-card {
+  border: 1px solid var(--fie-border);
+  border-left: 4px solid var(--fie-info);
+  border-radius: var(--fie-radius);
+  padding: 14px 16px;
+  background: var(--fie-surface);
+}
+
+.finding-error,
+.finding-critical {
+  border-left-color: var(--fie-danger);
+}
+
+.finding-warning {
+  border-left-color: var(--fie-warning);
+}
+
+.finding-message {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--fie-text);
+  line-height: 1.5;
+}
+
+.recommendation-box {
+  padding: 9px 12px;
+  border-radius: var(--fie-radius-sm);
+  background: var(--fie-surface-subtle);
+  border: 1px solid var(--fie-border);
+  font-size: 13px;
+  color: var(--fie-text-secondary);
+}
+
+.rule-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--fie-border);
+}
+
+.rule-summary-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.explanation-block,
+.rule-exp-card {
+  border: 1px solid var(--fie-border);
+  border-radius: var(--fie-radius);
+  padding: 14px 16px;
+  background: var(--fie-surface-subtle);
+}
+
+.plain-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.mb-2 {
+  margin-bottom: 8px;
+}
+
+.mb-4 {
+  margin-bottom: 16px;
+}
+
+@media (max-width: 1024px) {
+  .workspace-grid {
+    grid-template-columns: 1fr;
+  }
+}

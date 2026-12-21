@@ -1,0 +1,690 @@
+id: framework-config-kb
+name: Framework Configuration Knowledge Base
+description: >
+  First real framework configuration knowledge base derived strictly from the supplied SQL
+  configuration records (uimetadataproperty_m, label_m, labelvalue_m, dataelement_m, metadata_m,
+  lookup_m, lookupdata_m). Covers PartyDO.firstName1 and PartyDO.genderCd without customer PII.
+schemaVersion: "1.0.0"
+knowledgeVersion: "1.0.0"
+domain: proprietary-framework-config
+provenance:
+  source: supplied-framework-config-sql
+  sourceType: DATABASE_SCHEMA
+  reference: supplied-sql-inserts-2026-12-20
+  verified: false
+  notes: >
+    Extracted strictly from 11 supplied configuration INSERT statements. Framework runtime
+    resolution semantics (company, version, context, and case-sensitivity fallback) are not yet
+    independently verified and therefore marked unverified.
+metadata:
+  version: "1.0.0"
+  tags:
+    - framework-config
+    - party-metadata
+    - unverified
+  customProperties:
+    sourceTables:
+      - uimetadataproperty_m
+      - label_m
+      - labelvalue_m
+      - dataelement_m
+      - metadata_m
+      - lookup_m
+      - lookupdata_m
+    piiExcluded: true
+
+components:
+  - id: META_PARTYDO_FIRSTNAME1
+    name: PartyDO.firstName1 Metadata
+    type: METADATA_DEFINITION
+    category: METADATA
+    description: Metadata record defining PartyDO.firstName1 from metadata_m.
+    attributes:
+      sourceTable: metadata_m
+      metadataseq: 123443883289
+      fieldtypecd: Attribute
+      metadatacd: PartyDO.firstName1
+      objectname: PartyDO
+      attributecd: firstName1
+      versionid: 1
+      guid: 195faa602cbe1e080674a1c7000e9a64
+      companycd: SUNPH
+      metadatatypecd: FUNCTIONAL
+      systemupdateddt: "2025-04-03 13:25:42.371"
+      systemcreateddt: "2025-04-03 13:25:42.371"
+      runtimedrivingmtdt: null
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: metadata_m:metadataseq=123443883289
+      verified: false
+      notes: Preserved verbatim from supplied SQL INSERT.
+
+  - id: UIPROP_PARTYDO_FIRSTNAME1_LABELKEY
+    name: PartyDO.firstName1 LABELKEY Property
+    type: UI_METADATA_PROPERTY
+    category: UI_CONFIGURATION
+    description: UI metadata property assigning LABELKEY=firstName to PartyDO.firstName1 in Global context.
+    attributes:
+      sourceTable: uimetadataproperty_m
+      uimetadatapropertyseq: 9801399
+      metadatacd: PartyDO.firstName1
+      propertycd: LABELKEY
+      propertyvalue: firstName
+      contextcd: Global
+      versionid: 1
+      guid: 195faa602cbe1e086ad2ddbf000e9d91
+      metadataseq: 123443883289
+      systemupdateddt: "2025-04-03 13:25:42.371"
+      systemcreateddt: "2025-04-03 13:25:42.371"
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: uimetadataproperty_m:uimetadatapropertyseq=9801399
+      verified: false
+      notes: Linked to metadata_m by metadataseq=123443883289 and metadatacd=PartyDO.firstName1.
+
+  - id: LABEL_FIRSTNAME_SUNPH_V2
+    name: firstName Label (SUNPH v2)
+    type: LABEL_DEFINITION
+    category: LOCALIZATION
+    description: Label definition for labelkey firstName under company SUNPH, version 2.
+    attributes:
+      sourceTable: label_m
+      labelseq: 320
+      labelkey: firstName
+      sourcecd: null
+      versionid: 2
+      codevalue: null
+      guid: "320"
+      systemcreateddt: "2015-01-01 00:00:00"
+      systemupdateddt: "2024-03-12 16:00:15"
+      offlinefield: "YES"
+      companycd: SUNPH
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: label_m:labelseq=320
+      verified: false
+      notes: Preserved verbatim; version and company scope retained.
+
+  - id: LABELVAL_FIRSTNAME_EN_V2
+    name: firstName EN Label Value (v2)
+    type: LABEL_VALUE
+    category: LOCALIZATION
+    description: English label value for labelseq 320 (version 2).
+    attributes:
+      sourceTable: labelvalue_m
+      labelvalueseq: 320
+      labelseq: 320
+      tooltipvalue: null
+      languagecd: EN
+      versionid: 2
+      shortcutkey: null
+      labelvalue: First Name
+      guid: "320"
+      labelvalueextra: null
+      systemcreateddt: "2015-01-01 00:00:00"
+      systemupdateddt: "2015-01-01 00:00:00"
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: labelvalue_m:labelvalueseq=320
+      verified: false
+      notes: Linked to label_m through labelseq=320.
+
+  - id: DATAELEM_FIRSTNAME_V1
+    name: firstname Data Element (v1)
+    type: DATA_ELEMENT
+    category: DATA_MODEL
+    description: Data element record for attributecd firstname (version 1).
+    attributes:
+      sourceTable: dataelement_m
+      dataelementseq: 570
+      attributecd: firstname
+      attributetypecd: Attribute
+      entityfieldtypecd: nameType
+      versionid: 1
+      guid: "570"
+      systemusercd: SYSTEM
+      parentdataelement: null
+      globalfl: null
+      source: null
+      description: null
+      systemcreateddt: "2017-02-13 10:03:44"
+      systemupdateddt: "2017-02-13 10:03:44"
+      labelvalue: null
+      lookupvalue: null
+      elementusagecd: null
+      remarks: null
+      lookupcd: null
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: dataelement_m:dataelementseq=570
+      verified: false
+      notes: >
+        No direct relationship to META_PARTYDO_FIRSTNAME1 is asserted because attributecd
+        differs ('firstname' vs 'firstName1') and no explicit FK column links the supplied rows.
+
+  - id: UIPROP_PARTYDO_GENDERCD_LOOKUPCD
+    name: PartyDO.genderCd LOOKUPCD Property
+    type: UI_METADATA_PROPERTY
+    category: UI_CONFIGURATION
+    description: UI metadata property assigning LOOKUPCD=GENDER to PartyDO.genderCd in LEAD context.
+    attributes:
+      sourceTable: uimetadataproperty_m
+      uimetadatapropertyseq: 9801441
+      metadatacd: PartyDO.genderCd
+      propertycd: LOOKUPCD
+      propertyvalue: GENDER
+      contextcd: LEAD
+      versionid: 1
+      guid: 195faa602cbe1e087c5b14ff000ea55d
+      metadataseq: 123443883292
+      systemupdateddt: "2025-04-03 13:25:42.388"
+      systemcreateddt: "2025-04-03 13:25:42.388"
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: uimetadataproperty_m:uimetadatapropertyseq=9801441
+      verified: false
+      notes: No metadata_m row for metadataseq=123443883292 (PartyDO.genderCd) was supplied.
+
+  - id: LOOKUP_GENDER_PRD_V1
+    name: GENDER Lookup Definition (PRD v1)
+    type: LOOKUP_DEFINITION
+    category: REFERENCE_DATA
+    description: System lookup definition for GENDER under company PRD, version 1.
+    attributes:
+      sourceTable: lookup_m
+      lookupseq: 160
+      lookupkey: GENDER
+      lookuptypecd: SYSTEM
+      lookupkeydesc: Gender i.e. Male, Female
+      versionid: 1
+      lookupentityname: LookupDataDO
+      lookupfiltercriteria: "lookupKey = 'GENDER'"
+      lookupdatacodename: lookupDataCd
+      lookupdatadescname: lookupDataValueKey
+      lookupdatasortordername: sortOrder
+      lookupstaticcriteria: null
+      guid: "160"
+      lookupstartdate: null
+      lookupexpirydate: null
+      combolistproviderbean: null
+      sqlbasedfl: null
+      lookupstatuscd: null
+      offlinefield: "YES"
+      companycd: PRD
+      visitedtabs: null
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: lookup_m:lookupseq=160
+      verified: false
+      notes: Preserved verbatim; PRD v1 scope retained.
+
+  - id: LOOKUPDATA_GENDER_MALE_PRD_V1
+    name: GENDER MALE Lookup Value (PRD v1)
+    type: LOOKUP_VALUE
+    category: REFERENCE_DATA
+    description: Lookup data value MALE=Male for company PRD, version 1.
+    attributes:
+      sourceTable: lookupdata_m
+      lookupdataseq: 563
+      lookupkey: GENDER
+      lookupdatacd: MALE
+      lookupdatavaluekey: Male
+      defaultfl: " "
+      issystemfl: null
+      sortorder: 1
+      versionid: 1
+      guid: "575"
+      lookupdatastartdate: null
+      lookupdataexpirydate: null
+      privilegecd: null
+      additionalfield1: null
+      additionalfield2: iconMale
+      valuefrom: null
+      valueto: null
+      systemupdateddt: "2015-01-01 00:00:00"
+      systemcreateddt: "2015-01-01 00:00:00"
+      companycd: PRD
+      lookupdatatitlekey: null
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: lookupdata_m:lookupdataseq=563
+      verified: false
+      notes: Distinct PRD v1 record; not merged with SUNPH v2.
+
+  - id: LOOKUPDATA_GENDER_FEMALE_PRD_V1
+    name: GENDER FEMALE Lookup Value (PRD v1)
+    type: LOOKUP_VALUE
+    category: REFERENCE_DATA
+    description: Lookup data value FEMALE=Female for company PRD, version 1.
+    attributes:
+      sourceTable: lookupdata_m
+      lookupdataseq: 562
+      lookupkey: GENDER
+      lookupdatacd: FEMALE
+      lookupdatavaluekey: Female
+      defaultfl: " "
+      issystemfl: null
+      sortorder: 2
+      versionid: 1
+      guid: "574"
+      lookupdatastartdate: null
+      lookupdataexpirydate: null
+      privilegecd: null
+      additionalfield1: null
+      additionalfield2: iconFemale
+      valuefrom: null
+      valueto: null
+      systemupdateddt: "2015-01-01 00:00:00"
+      systemcreateddt: "2015-01-01 00:00:00"
+      companycd: PRD
+      lookupdatatitlekey: null
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: lookupdata_m:lookupdataseq=562
+      verified: false
+      notes: Distinct PRD v1 record; not merged with SUNPH v2.
+
+  - id: LOOKUPDATA_GENDER_MALE_SUNPH_V2
+    name: GENDER MALE Lookup Value (SUNPH v2)
+    type: LOOKUP_VALUE
+    category: REFERENCE_DATA
+    description: Lookup data value MALE=MALE for company SUNPH, version 2 (defaultfl=YES).
+    attributes:
+      sourceTable: lookupdata_m
+      lookupdataseq: 11495
+      lookupkey: GENDER
+      lookupdatacd: MALE
+      lookupdatavaluekey: MALE
+      defaultfl: "YES"
+      issystemfl: null
+      sortorder: 1
+      versionid: 2
+      guid: 1896350d2cbe1e074fcd268b00016c77
+      lookupdatastartdate: null
+      lookupdataexpirydate: null
+      privilegecd: null
+      additionalfield1: null
+      additionalfield2: iconMale
+      valuefrom: null
+      valueto: null
+      systemupdateddt: "2024-05-10 16:44:52.98"
+      systemcreateddt: "2015-01-01 00:00:00"
+      companycd: SUNPH
+      lookupdatatitlekey: null
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: lookupdata_m:lookupdataseq=11495
+      verified: false
+      notes: Distinct SUNPH v2 record; not merged with PRD v1.
+
+  - id: LOOKUPDATA_GENDER_FEMALE_SUNPH_V2
+    name: GENDER FEMALE Lookup Value (SUNPH v2)
+    type: LOOKUP_VALUE
+    category: REFERENCE_DATA
+    description: Lookup data value FEMALE=FEMALE for company SUNPH, version 2 (defaultfl=NO).
+    attributes:
+      sourceTable: lookupdata_m
+      lookupdataseq: 11494
+      lookupkey: GENDER
+      lookupdatacd: FEMALE
+      lookupdatavaluekey: FEMALE
+      defaultfl: "NO"
+      issystemfl: null
+      sortorder: 2
+      versionid: 2
+      guid: 1896350d2cbe1e0702fed13d00016c75
+      lookupdatastartdate: null
+      lookupdataexpirydate: null
+      privilegecd: null
+      additionalfield1: null
+      additionalfield2: iconFemale
+      valuefrom: null
+      valueto: null
+      systemupdateddt: "2024-05-10 16:44:52.921"
+      systemcreateddt: "2015-01-01 00:00:00"
+      companycd: SUNPH
+      lookupdatatitlekey: null
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: lookupdata_m:lookupdataseq=11494
+      verified: false
+      notes: Distinct SUNPH v2 record; not merged with PRD v1.
+
+relationships:
+  - id: REL_META_FIRSTNAME1_TO_LABELKEY_PROP
+    sourceComponentId: META_PARTYDO_FIRSTNAME1
+    targetComponentId: UIPROP_PARTYDO_FIRSTNAME1_LABELKEY
+    relationshipType: HAS_PROPERTY
+    description: metadata_m row 123443883289 links to uimetadataproperty_m row 9801399 via matching metadataseq=123443883289 and metadatacd='PartyDO.firstName1'.
+    metadata:
+      customProperties:
+        joinEvidence: "metadataseq=123443883289 AND metadatacd='PartyDO.firstName1'"
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: "metadata_m:123443883289 -> uimetadataproperty_m:9801399"
+      verified: false
+
+  - id: REL_LABELKEY_PROP_TO_LABEL_FIRSTNAME
+    sourceComponentId: UIPROP_PARTYDO_FIRSTNAME1_LABELKEY
+    targetComponentId: LABEL_FIRSTNAME_SUNPH_V2
+    relationshipType: REFERENCES
+    description: uimetadataproperty_m row 9801399 has propertycd='LABELKEY' and propertyvalue='firstName', matching label_m row 320 labelkey='firstName'.
+    metadata:
+      customProperties:
+        joinEvidence: "propertyvalue='firstName' = labelkey='firstName'"
+        companyScopeNote: "uimetadataproperty_m has contextcd='Global' (no companycd column); label_m has companycd='SUNPH', versionid=2."
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: "uimetadataproperty_m:9801399 -> label_m:320"
+      verified: false
+
+  - id: REL_LABEL_320_TO_LABELVAL_EN_V2
+    sourceComponentId: LABEL_FIRSTNAME_SUNPH_V2
+    targetComponentId: LABELVAL_FIRSTNAME_EN_V2
+    relationshipType: CONTAINS
+    description: label_m row 320 links to labelvalue_m row 320 via matching labelseq=320 (versionid=2, languagecd='EN').
+    metadata:
+      customProperties:
+        joinEvidence: "labelseq=320"
+        languagecd: EN
+        versionid: 2
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: "label_m:320 -> labelvalue_m:320"
+      verified: false
+
+  - id: REL_LOOKUPCD_PROP_TO_LOOKUP_GENDER
+    sourceComponentId: UIPROP_PARTYDO_GENDERCD_LOOKUPCD
+    targetComponentId: LOOKUP_GENDER_PRD_V1
+    relationshipType: REFERENCES
+    description: uimetadataproperty_m row 9801441 has propertycd='LOOKUPCD' and propertyvalue='GENDER', matching lookup_m row 160 lookupkey='GENDER'.
+    metadata:
+      customProperties:
+        joinEvidence: "propertyvalue='GENDER' = lookupkey='GENDER'"
+        contextcd: LEAD
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: "uimetadataproperty_m:9801441 -> lookup_m:160"
+      verified: false
+
+  - id: REL_LOOKUP_GENDER_TO_DATA_MALE_PRD_V1
+    sourceComponentId: LOOKUP_GENDER_PRD_V1
+    targetComponentId: LOOKUPDATA_GENDER_MALE_PRD_V1
+    relationshipType: CONTAINS
+    description: lookup_m row 160 matches lookupdata_m row 563 on lookupkey='GENDER' (PRD, version 1).
+    metadata:
+      customProperties:
+        joinEvidence: "lookupkey='GENDER'"
+        companycd: PRD
+        versionid: 1
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: "lookup_m:160 -> lookupdata_m:563"
+      verified: false
+
+  - id: REL_LOOKUP_GENDER_TO_DATA_FEMALE_PRD_V1
+    sourceComponentId: LOOKUP_GENDER_PRD_V1
+    targetComponentId: LOOKUPDATA_GENDER_FEMALE_PRD_V1
+    relationshipType: CONTAINS
+    description: lookup_m row 160 matches lookupdata_m row 562 on lookupkey='GENDER' (PRD, version 1).
+    metadata:
+      customProperties:
+        joinEvidence: "lookupkey='GENDER'"
+        companycd: PRD
+        versionid: 1
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: "lookup_m:160 -> lookupdata_m:562"
+      verified: false
+
+  - id: REL_LOOKUP_GENDER_TO_DATA_MALE_SUNPH_V2
+    sourceComponentId: LOOKUP_GENDER_PRD_V1
+    targetComponentId: LOOKUPDATA_GENDER_MALE_SUNPH_V2
+    relationshipType: CONTAINS
+    description: lookup_m row 160 matches lookupdata_m row 11495 on lookupkey='GENDER'; note company/version differs (lookup_m is PRD v1, lookupdata_m is SUNPH v2).
+    metadata:
+      customProperties:
+        joinEvidence: "lookupkey='GENDER'"
+        companycd: SUNPH
+        versionid: 2
+        crossScopeNote: "Parent lookup_m row is PRD v1; child lookupdata_m row is SUNPH v2. Runtime override semantics are unverified."
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: "lookup_m:160 -> lookupdata_m:11495"
+      verified: false
+
+  - id: REL_LOOKUP_GENDER_TO_DATA_FEMALE_SUNPH_V2
+    sourceComponentId: LOOKUP_GENDER_PRD_V1
+    targetComponentId: LOOKUPDATA_GENDER_FEMALE_SUNPH_V2
+    relationshipType: CONTAINS
+    description: lookup_m row 160 matches lookupdata_m row 11494 on lookupkey='GENDER'; note company/version differs (lookup_m is PRD v1, lookupdata_m is SUNPH v2).
+    metadata:
+      customProperties:
+        joinEvidence: "lookupkey='GENDER'"
+        companycd: SUNPH
+        versionid: 2
+        crossScopeNote: "Parent lookup_m row is PRD v1; child lookupdata_m row is SUNPH v2. Runtime override semantics are unverified."
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: "lookup_m:160 -> lookupdata_m:11494"
+      verified: false
+
+rules:
+  - id: FW_RULE_001
+    name: Metadata References Label Key
+    description: Identifies that a supplied metadata entry declares a LABELKEY UI metadata property.
+    severity: INFO
+    enabled: true
+    conditions:
+      - field: metadata.exists
+        operator: EQUALS
+        expectedValue: true
+      - field: uiProperty.propertyCd
+        operator: EQUALS
+        expectedValue: LABELKEY
+      - field: uiProperty.propertyValue
+        operator: EXISTS
+    conclusion:
+      code: LABEL_KEY_REFERENCED
+      message: Metadata definition references a label key via uimetadataproperty_m.
+      severity: INFO
+      derivedFactName: diagnosis.labelKeyReferenced
+      derivedFactValue: true
+    explanation: metadata.exists is true, uiProperty.propertyCd equals LABELKEY, and uiProperty.propertyValue exists.
+    recommendation: Verify that a matching label_m record and language-specific labelvalue_m record exist for the referenced label key.
+    metadata:
+      customProperties:
+        requiredFacts:
+          - metadata.exists
+          - uiProperty.propertyCd
+          - uiProperty.propertyValue
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: "metadata_m + uimetadataproperty_m (propertycd=LABELKEY)"
+      verified: false
+
+  - id: FW_RULE_002
+    name: Missing Label Definition for Referenced Label Key
+    description: Flags when a UI metadata property references a LABELKEY but the investigation reports no matching label_m definition.
+    severity: ERROR
+    enabled: true
+    conditions:
+      - field: uiProperty.propertyCd
+        operator: EQUALS
+        expectedValue: LABELKEY
+      - field: uiProperty.propertyValue
+        operator: EXISTS
+      - field: label.exists
+        operator: EQUALS
+        expectedValue: false
+    conclusion:
+      code: MISSING_LABEL_DEFINITION
+      message: Referenced LABELKEY has no corresponding label_m definition in the supplied investigation facts.
+      severity: ERROR
+      derivedFactName: issue.missingLabelDefinition
+      derivedFactValue: true
+    explanation: uiProperty.propertyCd equals LABELKEY with a present propertyValue, and label.exists is false.
+    recommendation: Confirm whether label_m defines the referenced labelkey for the applicable company and version.
+    metadata:
+      customProperties:
+        requiredFacts:
+          - uiProperty.propertyCd
+          - uiProperty.propertyValue
+          - label.exists
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: "uimetadataproperty_m (LABELKEY) -> label_m"
+      verified: false
+
+  - id: FW_RULE_003
+    name: Missing Language-Specific Label Value
+    description: Flags when a label_m definition exists but the investigation reports no labelvalue_m record for the requested language.
+    severity: WARNING
+    enabled: true
+    conditions:
+      - field: label.exists
+        operator: EQUALS
+        expectedValue: true
+      - field: labelValue.exists
+        operator: EQUALS
+        expectedValue: false
+    conclusion:
+      code: MISSING_LABEL_VALUE
+      message: Label definition exists without a matching language-specific labelvalue_m entry in the supplied investigation facts.
+      severity: WARNING
+      derivedFactName: issue.missingLabelValue
+      derivedFactValue: true
+    explanation: label.exists is true, and labelValue.exists is false.
+    recommendation: Confirm whether labelvalue_m contains a record matching the labelseq, languagecd, and versionid.
+    metadata:
+      customProperties:
+        requiredFacts:
+          - label.exists
+          - labelValue.exists
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: "label_m -> labelvalue_m (labelseq, languagecd, versionid)"
+      verified: false
+
+  - id: FW_RULE_004
+    name: UI Metadata Property References Lookup
+    description: Identifies that a supplied UI metadata property references a lookup code via LOOKUPCD.
+    severity: INFO
+    enabled: true
+    conditions:
+      - field: uiProperty.propertyCd
+        operator: EQUALS
+        expectedValue: LOOKUPCD
+      - field: uiProperty.propertyValue
+        operator: EXISTS
+    conclusion:
+      code: LOOKUP_REFERENCED
+      message: UI metadata property references a lookup definition via LOOKUPCD.
+      severity: INFO
+      derivedFactName: diagnosis.lookupReferenced
+      derivedFactValue: true
+    explanation: uiProperty.propertyCd equals LOOKUPCD and uiProperty.propertyValue exists.
+    recommendation: Verify that a matching lookup_m definition and scoped lookupdata_m entries exist for the referenced lookup code.
+    metadata:
+      customProperties:
+        requiredFacts:
+          - uiProperty.propertyCd
+          - uiProperty.propertyValue
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: "uimetadataproperty_m (propertycd=LOOKUPCD)"
+      verified: false
+
+  - id: FW_RULE_005
+    name: Missing Lookup Definition
+    description: Flags when a UI metadata property references a LOOKUPCD but the investigation reports no matching lookup_m definition.
+    severity: ERROR
+    enabled: true
+    conditions:
+      - field: uiProperty.propertyCd
+        operator: EQUALS
+        expectedValue: LOOKUPCD
+      - field: uiProperty.propertyValue
+        operator: EXISTS
+      - field: lookup.exists
+        operator: EQUALS
+        expectedValue: false
+    conclusion:
+      code: MISSING_LOOKUP_DEFINITION
+      message: Referenced LOOKUPCD has no corresponding lookup_m definition in the supplied investigation facts.
+      severity: ERROR
+      derivedFactName: issue.missingLookupDefinition
+      derivedFactValue: true
+    explanation: uiProperty.propertyCd equals LOOKUPCD with a present propertyValue, and lookup.exists is false.
+    recommendation: Confirm whether lookup_m defines the referenced lookupkey for the target environment.
+    metadata:
+      customProperties:
+        requiredFacts:
+          - uiProperty.propertyCd
+          - uiProperty.propertyValue
+          - lookup.exists
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: "uimetadataproperty_m (LOOKUPCD) -> lookup_m"
+      verified: false
+
+  - id: FW_RULE_006
+    name: Missing Lookup Values for Company and Version
+    description: Flags when a lookup_m definition exists but no lookupdata_m values were observed for the specified company and version.
+    severity: ERROR
+    enabled: true
+    conditions:
+      - field: lookup.exists
+        operator: EQUALS
+        expectedValue: true
+      - field: lookupData.companyCd
+        operator: EXISTS
+      - field: lookupData.versionId
+        operator: EXISTS
+      - field: lookupData.hasValues
+        operator: EQUALS
+        expectedValue: false
+    conclusion:
+      code: MISSING_LOOKUP_VALUES_FOR_SCOPE
+      message: Lookup definition exists, but no lookupdata_m values were found for the specified companyCd and versionId.
+      severity: ERROR
+      derivedFactName: issue.missingLookupValuesForScope
+      derivedFactValue: true
+    explanation: lookup.exists is true, lookupData.companyCd and lookupData.versionId are supplied, and lookupData.hasValues is false.
+    recommendation: Verify whether lookupdata_m contains entries for the exact lookupkey, companycd, and versionid (without assuming cross-company fallback).
+    metadata:
+      customProperties:
+        requiredFacts:
+          - lookup.exists
+          - lookupData.companyCd
+          - lookupData.versionId
+          - lookupData.hasValues
+    provenance:
+      source: supplied-framework-config-sql
+      sourceType: DATABASE_SCHEMA
+      reference: "lookup_m -> lookupdata_m (lookupkey, companycd, versionid)"
+      verified: false

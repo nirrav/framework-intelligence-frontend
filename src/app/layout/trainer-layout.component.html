@@ -1,0 +1,77 @@
+<div class="workspace-shell" [class.sidebar-open]="sidebarOpen()">
+  @if (sidebarOpen()) {
+    <div class="sidebar-backdrop" (click)="sidebarOpen.set(false)"></div>
+  }
+
+  <aside class="sidebar" aria-label="Trainer navigation">
+    <div class="sidebar-brand">
+      <div class="brand-mark" aria-hidden="true">F</div>
+      <div class="brand-copy">
+        <div class="brand-name">Framework Intelligence</div>
+        <div class="brand-role">Trainer Workspace</div>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      @for (item of navItems; track item.route) {
+        <a
+          class="nav-link"
+          [routerLink]="item.route"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: !!item.exact }"
+          (click)="sidebarOpen.set(false)"
+        >
+          {{ item.label }}
+        </a>
+      }
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-summary">
+        <div class="user-name">{{ currentUser.displayName() }}</div>
+        <div class="user-email">{{ currentUser.email() }}</div>
+      </div>
+      <button
+        type="button"
+        class="logout-btn"
+        [disabled]="loggingOut()"
+        (click)="logout()"
+      >
+        {{ loggingOut() ? 'Signing out...' : 'Log out' }}
+      </button>
+    </div>
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button
+          type="button"
+          class="menu-btn"
+          (click)="sidebarOpen.set(!sidebarOpen())"
+          aria-label="Toggle navigation menu"
+        >
+          ☰
+        </button>
+        <span class="topbar-title">Framework Intelligence Engine</span>
+      </div>
+
+      <div class="topbar-right">
+        <span class="topbar-user">{{ currentUser.displayName() }}</span>
+        <app-status-badge label="Trainer" tone="primary"></app-status-badge>
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          [disabled]="loggingOut()"
+          (click)="logout()"
+        >
+          Log out
+        </button>
+      </div>
+    </header>
+
+    <main class="content">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+</div>

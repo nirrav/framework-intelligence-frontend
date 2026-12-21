@@ -1,0 +1,132 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Investigations</h1>
+      <p class="page-subtitle">
+        Diagnose framework configuration issues using guided fact entry, rule-based checks, and
+        plain-language explanations.
+      </p>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn btn-secondary" (click)="loadList()" [disabled]="loading()">
+        Refresh
+      </button>
+      <a class="btn btn-primary" routerLink="/investigations/new">Start New Investigation</a>
+    </div>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-danger" role="alert">{{ error() }}</div>
+  }
+
+  <div class="card">
+    <div class="card-header">
+      <div class="filters-bar">
+        <input
+          type="search"
+          class="input search-input"
+          placeholder="Search investigations by title, description, or knowledge base..."
+          [ngModel]="searchTerm()"
+          (ngModelChange)="searchTerm.set($event)"
+        />
+        <select
+          class="select filter-select"
+          [ngModel]="statusFilter()"
+          (ngModelChange)="statusFilter.set($event)"
+          aria-label="Filter by investigation status"
+        >
+          <option value="ALL">All statuses</option>
+          <option value="OPEN">Open</option>
+          <option value="COMPLETED">Completed</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+      </div>
+      <span class="text-small text-muted">{{ filteredItems().length }} of {{ items().length }}</span>
+    </div>
+
+    @if (loading()) {
+      <app-loading-state message="Loading investigations..."></app-loading-state>
+    } @else if (items().length === 0) {
+      <app-empty-state
+        icon="◈"
+        title="No investigations yet"
+        message="Start your first investigation to check a missing label, lookup, or UI configuration problem."
+      >
+        <a class="btn btn-primary" routerLink="/investigations/new">Start New Investigation</a>
+      </app-empty-state>
+    } @else if (filteredItems().length === 0) {
+      <app-empty-state
+        icon="⌕"
+        title="No matching investigations"
+        message="Try adjusting your search text or status filter."
+      ></app-empty-state>
+    } @else {
+      <div class="card-body-flush table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Investigation</th>
+              <th>Knowledge Base</th>
+              <th>Status</th>
+              <th>Last Updated</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of filteredItems(); track item.id) {
+              <tr>
+                <td>
+                  <div class="font-semibold">{{ item.name }}</div>
+                  @if (item.description) {
+                    <div class="text-small text-secondary desc-line">{{ item.description }}</div>
+                  }
+                </td>
+                <td>
+                  <span class="font-medium">{{ item.knowledgeBaseId }}</span>
+                  <div><span class="code-chip">v{{ item.knowledgeBaseVersion }}</span></div>
+                </td>
+                <td>
+                  <app-status-badge
+                    [label]="item.status"
+                    [tone]="statusTone(item.status)"
+                    [dot]="true"
+                  ></app-status-badge>
+                </td>
+                <td class="text-small text-muted">{{ formatDateTime(item.updatedAt) }}</td>
+                <td>
+                  <div class="table-actions">
+                    <a class="btn btn-primary btn-sm" [routerLink]="['/investigations', item.id]">
+                      {{ item.status === 'OPEN' ? 'Open Workspace' : 'View Details' }}
+                    </a>
+                    <button
+                      type="button"
+                      class="btn btn-danger-outline btn-sm"
+                      (click)="requestDelete(item)"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>
+
+<app-confirm-dialog
+  [open]="!!deleteTarget()"
+  title="Delete Investigation"
+  [message]="
+    'Are you sure you want to permanently delete investigation ' +
+    (deleteTarget()?.name || '') +
+    ' and all its recorded facts?'
+  "
+  confirmLabel="Delete"
+  [destructive]="true"
+  [busy]="deleting()"
+  (confirmed)="confirmDelete()"
+  (cancelled)="deleteTarget.set(null)"
+></app-confirm-dialog>

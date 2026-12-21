@@ -1,0 +1,1098 @@
+<div class="page">
+  @if (loading()) {
+    <div class="card">
+      <app-loading-state message="Loading investigation workspace..."></app-loading-state>
+    </div>
+  } @else if (error()) {
+    <div class="alert alert-danger" role="alert">{{ error() }}</div>
+    <a class="btn btn-secondary" routerLink="/investigations">← Back to Investigations</a>
+  } @else if (investigation(); as inv) {
+    <div class="page-header">
+      <div>
+        <div class="flex items-center gap-2 wrap">
+          <a class="back-link" routerLink="/investigations">← Investigations</a>
+          <span class="text-muted">/</span>
+          <app-status-badge
+            [label]="inv.status"
+            [tone]="investigationStatusTone(inv.status)"
+            [dot]="true"
+          ></app-status-badge>
+          <span class="code-chip">{{ inv.knowledgeBaseId }} v{{ inv.knowledgeBaseVersion }}</span>
+        </div>
+        <h1 class="page-title mt-2">{{ inv.name }}</h1>
+        @if (inv.description) {
+          <p class="page-subtitle">{{ inv.description }}</p>
+        }
+      </div>
+
+      @if (isOpen()) {
+        <div class="header-actions">
+          <button
+            type="button"
+            class="btn btn-success-outline"
+            (click)="lifecycleAction.set('complete')"
+          >
+            Mark Complete
+          </button>
+          <button
+            type="button"
+            class="btn btn-danger-outline"
+            (click)="lifecycleAction.set('cancel')"
+          >
+            Cancel
+          </button>
+        </div>
+      }
+    </div>
+
+    @if (isKbUnverified()) {
+      <div class="alert alert-warning">
+        <div>
+          <strong>Unverified knowledge warning:</strong>
+          This investigation is bound to an unverified knowledge base version
+          ({{ inv.knowledgeBaseId }} v{{ inv.knowledgeBaseVersion }}). Results should be reviewed
+          before making configuration changes.
+        </div>
+      </div>
+    }
+
+    @if (!isOpen()) {
+      <div class="alert alert-info">
+        <div>
+          <strong>Read-only investigation:</strong>
+          This investigation is marked <strong>{{ inv.status }}</strong>. Facts are preserved and
+          locked against further edits.
+        </div>
+      </div>
+    }
+
+    <!-- Guided 5-step bar -->
+    <div class="stepper-bar" role="tablist" aria-label="Investigation workflow steps">
+      <a class="step completed" routerLink="/investigations/new" title="Step 1 completed when created">
+        <span class="step-num">✓</span>
+        <span>1. Start</span>
+      </a>
+      <button
+        type="button"
+        class="step"
+        [class.active]="activeStep() === 'information'"
+        [class.completed]="userFacts().length > 0 && activeStep() !== 'information'"
+        (click)="setStep('information')"
+      >
+        <span class="step-num">2</span>
+        <span>Information</span>
+        <span class="step-count">{{ userFacts().length }}</span>
+      </button>
+      <button
+        type="button"
+        class="step"
+        [class.active]="activeStep() === 'diagnose'"
+        [class.completed]="!!executionResult() && activeStep() !== 'diagnose'"
+        (click)="setStep('diagnose')"
+      >
+        <span class="step-num">3</span>
+        <span>Run Diagnosis</span>
+      </button>
+      <button
+        type="button"
+        class="step"
+        [class.active]="activeStep() === 'results'"
+        [disabled]="!executionResult()"
+        (click)="setStep('results')"
+      >
+        <span class="step-num">4</span>
+        <span>Results</span>
+      </button>
+      <button
+        type="button"
+        class="step"
+        [class.active]="activeStep() === 'explanation'"
+        [disabled]="!executionResult()"
+        (click)="setStep('explanation')"
+      >
+        <span class="step-num">5</span>
+        <span>Explanation</span>
+      </button>
+    </div>
+
+    <!-- STEP 2: PROVIDE INVESTIGATION INFORMATION -->
+    @if (activeStep() === 'information') {
+      <div class="workspace-grid">
+        <div class="flex-col gap-4">
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Guided Investigation Questions</h2>
+                <p class="card-subtitle">
+                  Generated dynamically from the active rules in
+                  <strong>{{ knowledgeBase()?.name || inv.knowledgeBaseId }}</strong>
+                  (version {{ inv.knowledgeBaseVersion }}).
+                </p>
+              </div>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                (click)="setStep('diagnose')"
+              >
+                Continue to Run Diagnosis →
+              </button>
+            </div>
+            <div class="card-body">
+              @if (suggestedFields().length === 0) {
+                <p class="text-secondary text-small">
+                  No active rule input fields were detected in this knowledge base version. You can
+                  add observations manually using the custom fact form below.
+                </p>
+              } @else {
+                <div class="guided-fields-list">
+                  @for (field of suggestedFields(); track field.name) {
+                    <div class="guided-field-card" [class.has-value]="!!existingFactForField(field.name)">
+                      <div class="guided-field-head">
+                        <div>
+                          <div class="font-semibold">{{ field.label }}</div>
+                          <div class="text-small text-muted">{{ field.description }}</div>
+                        </div>
+                        @if (existingFactForField(field.name); as existing) {
+                          <app-status-badge
+                            [label]="'Added: ' + formatFactValue(existing.value)"
+                            [tone]="existing.status === 'CONFIRMED' ? 'success' : 'info'"
+                          ></app-status-badge>
+                        }
+                      </div>
+
+                      @if (isOpen()) {
+                        <div class="guided-field-controls">
+                          @if (field.inferredType === 'boolean') {
+                            <div class="bool-group">
+                              <button
+                                type="button"
+                                class="btn btn-sm"
+                                [class.btn-primary]="getDraftValue(field.name) === 'true'"
+                                [class.btn-secondary]="getDraftValue(field.name) !== 'true'"
+                                (click)="setDraftValue(field.name, 'true')"
+                              >
+                                Yes (true)
+                              </button>
+                              <button
+                                type="button"
+                                class="btn btn-sm"
+                                [class.btn-primary]="getDraftValue(field.name) === 'false'"
+                                [class.btn-secondary]="getDraftValue(field.name) !== 'false'"
+                                (click)="setDraftValue(field.name, 'false')"
+                              >
+                                No (false)
+                              </button>
+                            </div>
+                          } @else {
+                            <div class="value-input-col">
+                              <input
+                                [type]="field.inferredType === 'number' ? 'number' : 'text'"
+                                class="input"
+                                [placeholder]="'Enter ' + field.label.toLowerCase()"
+                                [ngModel]="getDraftValue(field.name)"
+                                (ngModelChange)="setDraftValue(field.name, $event)"
+                              />
+                              @if (field.suggestedValues.length > 0) {
+                                <div class="chip-row">
+                                  @for (val of field.suggestedValues; track val) {
+                                    <button
+                                      type="button"
+                                      class="quick-chip"
+                                      (click)="setDraftValue(field.name, '' + val)"
+                                    >
+                                      {{ val }}
+                                    </button>
+                                  }
+                                </div>
+                              }
+                            </div>
+                          }
+
+                          <label class="checkbox-inline text-small">
+                            <input
+                              type="checkbox"
+                              [ngModel]="getDraftVerified(field.name)"
+                              (ngModelChange)="setDraftVerified(field.name, $event)"
+                            />
+                            Verified
+                          </label>
+
+                          <button
+                            type="button"
+                            class="btn btn-secondary btn-sm"
+                            [disabled]="addingFact() || !getDraftValue(field.name).trim()"
+                            (click)="addSuggestedFact(field)"
+                          >
+                            + Add Fact
+                          </button>
+                        </div>
+                      }
+
+                      <details class="tiny-details">
+                        <summary>Technical field name</summary>
+                        <span class="mono">{{ field.name }}</span>
+                      </details>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </section>
+
+          @if (isOpen()) {
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Add Custom Fact</h2>
+                  <p class="card-subtitle">Record any additional observation not listed above.</p>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="form-grid">
+                  <div class="form-field">
+                    <label class="form-label" for="customFactName">Fact Name</label>
+                    <input
+                      id="customFactName"
+                      type="text"
+                      class="input"
+                      placeholder="e.g. label.exists"
+                      [ngModel]="customFactName()"
+                      (ngModelChange)="customFactName.set($event)"
+                    />
+                  </div>
+                  <div class="form-field">
+                    <label class="form-label" for="customFactType">Value Type</label>
+                    <select
+                      id="customFactType"
+                      class="select"
+                      [ngModel]="customFactType()"
+                      (ngModelChange)="customFactType.set($event)"
+                    >
+                      <option value="string">Text</option>
+                      <option value="boolean">Yes / No (Boolean)</option>
+                      <option value="number">Number</option>
+                      <option value="null">Empty (null)</option>
+                    </select>
+                  </div>
+                  <div class="form-field">
+                    <label class="form-label" for="customFactVal">Value</label>
+                    @if (customFactType() === 'boolean') {
+                      <select
+                        id="customFactVal"
+                        class="select"
+                        [ngModel]="customFactValue()"
+                        (ngModelChange)="customFactValue.set($event)"
+                      >
+                        <option value="true">Yes (true)</option>
+                        <option value="false">No (false)</option>
+                      </select>
+                    } @else if (customFactType() === 'null') {
+                      <input id="customFactVal" type="text" class="input" value="null" disabled />
+                    } @else {
+                      <input
+                        id="customFactVal"
+                        [type]="customFactType() === 'number' ? 'number' : 'text'"
+                        class="input"
+                        placeholder="Enter value"
+                        [ngModel]="customFactValue()"
+                        (ngModelChange)="customFactValue.set($event)"
+                      />
+                    }
+                  </div>
+                  <div class="form-field">
+                    <label class="form-label" for="customFactSource">Source</label>
+                    <input
+                      id="customFactSource"
+                      type="text"
+                      class="input"
+                      [ngModel]="customFactSource()"
+                      (ngModelChange)="customFactSource.set($event)"
+                    />
+                  </div>
+                </div>
+                <div class="flex items-center justify-between mt-3 wrap gap-2">
+                  <label class="checkbox-inline text-small">
+                    <input
+                      type="checkbox"
+                      [ngModel]="customFactVerified()"
+                      (ngModelChange)="customFactVerified.set($event)"
+                    />
+                    Mark this observation as verified
+                  </label>
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    [disabled]="addingFact()"
+                    (click)="addCustomFact()"
+                  >
+                    + Add Custom Fact
+                  </button>
+                </div>
+              </div>
+            </section>
+          }
+        </div>
+
+        <!-- Review Recorded Facts Sidebar -->
+        <aside class="flex-col gap-4">
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Recorded Facts ({{ userFacts().length }})</h2>
+                <p class="card-subtitle">Review facts before running diagnosis</p>
+              </div>
+            </div>
+            <div class="card-body">
+              @if (userFacts().length === 0) {
+                <p class="text-muted text-small">
+                  No facts entered yet. Use the questions on the left to describe what you observed.
+                </p>
+              } @else {
+                <!-- Confirmed -->
+                <div class="fact-group">
+                  <div class="fact-group-header">
+                    <app-status-badge label="Confirmed" tone="success" [dot]="true"></app-status-badge>
+                    <span class="text-small text-muted">{{ confirmedFacts().length }}</span>
+                  </div>
+                  @for (fact of confirmedFacts(); track fact.id) {
+                    <div class="fact-item">
+                      <div class="fact-item-top">
+                        <span class="font-medium text-small">{{ fact.name }}</span>
+                        <span class="code-chip">{{ formatFactValue(fact.value) }}</span>
+                      </div>
+                      <div class="fact-item-actions">
+                        <app-status-badge
+                          [label]="fact.verified ? 'Verified' : 'Unverified'"
+                          [tone]="fact.verified ? 'success' : 'warning'"
+                        ></app-status-badge>
+                        @if (isOpen()) {
+                          <button
+                            type="button"
+                            class="btn btn-ghost btn-sm"
+                            [disabled]="busyFactId() === fact.id"
+                            (click)="changeFactStatus(fact, 'REJECTED')"
+                          >
+                            Reject
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn-ghost btn-sm text-danger"
+                            [disabled]="busyFactId() === fact.id"
+                            (click)="deleteFact(fact)"
+                          >
+                            Remove
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  } @empty {
+                    <p class="text-small text-muted">None confirmed yet.</p>
+                  }
+                </div>
+
+                <!-- Observed -->
+                <div class="fact-group mt-3">
+                  <div class="fact-group-header">
+                    <app-status-badge label="Observed" tone="info" [dot]="true"></app-status-badge>
+                    <span class="text-small text-muted">{{ observedFacts().length }}</span>
+                  </div>
+                  @for (fact of observedFacts(); track fact.id) {
+                    <div class="fact-item">
+                      <div class="fact-item-top">
+                        <span class="font-medium text-small">{{ fact.name }}</span>
+                        <span class="code-chip">{{ formatFactValue(fact.value) }}</span>
+                      </div>
+                      <div class="fact-item-actions">
+                        <app-status-badge
+                          [label]="fact.verified ? 'Verified' : 'Unverified'"
+                          [tone]="fact.verified ? 'success' : 'warning'"
+                        ></app-status-badge>
+                        @if (isOpen()) {
+                          <button
+                            type="button"
+                            class="btn btn-success-outline btn-sm"
+                            [disabled]="busyFactId() === fact.id"
+                            (click)="changeFactStatus(fact, 'CONFIRMED')"
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn-ghost btn-sm"
+                            [disabled]="busyFactId() === fact.id"
+                            (click)="changeFactStatus(fact, 'REJECTED')"
+                          >
+                            Reject
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn-ghost btn-sm text-danger"
+                            [disabled]="busyFactId() === fact.id"
+                            (click)="deleteFact(fact)"
+                          >
+                            Remove
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  } @empty {
+                    <p class="text-small text-muted">No pending observed facts.</p>
+                  }
+                </div>
+
+                <!-- Rejected -->
+                <div class="fact-group mt-3">
+                  <div class="fact-group-header">
+                    <app-status-badge label="Rejected" tone="danger" [dot]="true"></app-status-badge>
+                    <span class="text-small text-muted">{{ rejectedFacts().length }}</span>
+                  </div>
+                  @for (fact of rejectedFacts(); track fact.id) {
+                    <div class="fact-item fact-item-rejected">
+                      <div class="fact-item-top">
+                        <span class="font-medium text-small">{{ fact.name }}</span>
+                        <span class="code-chip">{{ formatFactValue(fact.value) }}</span>
+                      </div>
+                      @if (isOpen()) {
+                        <div class="fact-item-actions">
+                          <button
+                            type="button"
+                            class="btn btn-ghost btn-sm text-danger"
+                            [disabled]="busyFactId() === fact.id"
+                            (click)="deleteFact(fact)"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      }
+                    </div>
+                  } @empty {
+                    <p class="text-small text-muted">No rejected facts.</p>
+                  }
+                </div>
+              }
+            </div>
+          </section>
+        </aside>
+      </div>
+    }
+
+    <!-- STEP 3: RUN DIAGNOSIS -->
+    @if (activeStep() === 'diagnose') {
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Run Diagnosis</h2>
+            <p class="card-subtitle">
+              Execute the local forward-chaining engine against your recorded facts and bound
+              knowledge base version.
+            </p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="setStep('information')">
+            ← Back to Information
+          </button>
+        </div>
+        <div class="card-body">
+          <div class="stats-grid mb-4">
+            <div class="stat-card">
+              <span class="stat-label">Confirmed Facts</span>
+              <span class="stat-value">{{ confirmedFacts().length }}</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Observed Facts</span>
+              <span class="stat-value">{{ observedFacts().length }}</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Rejected (Excluded)</span>
+              <span class="stat-value">{{ rejectedFacts().length }}</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Bound Rules</span>
+              <span class="stat-value">{{ knowledgeBase()?.rules?.length ?? 0 }}</span>
+            </div>
+          </div>
+
+          @if (inferenceError()) {
+            <div class="alert alert-danger mb-4" role="alert">{{ inferenceError() }}</div>
+          }
+
+          <div class="run-panel">
+            <div>
+              <h3 class="card-title">Ready to diagnose "{{ inv.name }}"?</h3>
+              <p class="text-small text-secondary mt-2">
+                Checks run completely locally inside the Spring Boot backend using
+                <strong>{{ inv.knowledgeBaseId }} (v{{ inv.knowledgeBaseVersion }})</strong>.
+              </p>
+            </div>
+            <button
+              type="button"
+              class="btn btn-primary btn-lg"
+              [disabled]="!isOpen() || runningInference()"
+              (click)="runDiagnosis()"
+            >
+              @if (runningInference()) {
+                <span class="spinner spinner-light"></span>
+                Running Diagnosis...
+              } @else {
+                Run Diagnosis
+              }
+            </button>
+          </div>
+
+          <details class="mt-4" [open]="showAdvancedLimits()">
+            <summary class="text-small font-medium text-secondary" style="cursor: pointer">
+              Advanced execution limits (optional)
+            </summary>
+            <div class="form-grid mt-3" style="max-width: 520px">
+              <div class="form-field">
+                <label class="form-label" for="maxIter">Max Iterations</label>
+                <input
+                  id="maxIter"
+                  type="number"
+                  min="1"
+                  class="input"
+                  [ngModel]="maxIterations()"
+                  (ngModelChange)="maxIterations.set(+$event)"
+                />
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="maxDerived">Max Derived Facts</label>
+                <input
+                  id="maxDerived"
+                  type="number"
+                  min="1"
+                  class="input"
+                  [ngModel]="maxDerivedFacts()"
+                  (ngModelChange)="maxDerivedFacts.set(+$event)"
+                />
+              </div>
+            </div>
+          </details>
+
+          @if (recentExecutions().length > 0) {
+            <hr class="divider mt-4" />
+            <h3 class="card-title mt-3 mb-2">Previous Runs in This Browser Session</h3>
+            <p class="text-small text-muted mb-2">
+              The backend keeps execution traces in memory without a listing endpoint. Select any
+              recent run from this session to view its results or explanation.
+            </p>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Execution ID</th>
+                    <th>Status</th>
+                    <th>Rules Matched</th>
+                    <th>Facts Derived</th>
+                    <th>Started</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (ref of recentExecutions(); track ref.executionId) {
+                    <tr>
+                      <td class="mono text-small">{{ ref.executionId }}</td>
+                      <td>
+                        <app-status-badge [label]="ref.status" tone="info"></app-status-badge>
+                      </td>
+                      <td>{{ ref.rulesMatched }}</td>
+                      <td>{{ ref.factsDerived }}</td>
+                      <td class="text-small text-muted">{{ formatDateTime(ref.startedAt) }}</td>
+                      <td>
+                        <button
+                          type="button"
+                          class="btn btn-secondary btn-sm"
+                          (click)="loadExecution(ref.executionId)"
+                        >
+                          Open Results
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- STEP 4: RESULTS -->
+    @if (activeStep() === 'results') {
+      @if (!executionResult()) {
+        <div class="card">
+          <app-empty-state
+            icon="◈"
+            title="No diagnosis has been run yet"
+            message="Enter your investigation information and run diagnosis to inspect findings."
+          >
+            <button type="button" class="btn btn-primary" (click)="setStep('diagnose')">
+              Go to Run Diagnosis
+            </button>
+          </app-empty-state>
+        </div>
+      } @else {
+        @let res = executionResult()!;
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Execution Status</span>
+            <div class="mt-2">
+              <app-status-badge
+                [label]="humanizeEnum(res.status)"
+                [tone]="res.status === 'COMPLETED' ? 'success' : res.status === 'FAILED' ? 'danger' : 'warning'"
+                [dot]="true"
+              ></app-status-badge>
+            </div>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Issues / Findings</span>
+            <span class="stat-value">{{ res.rulesMatched }}</span>
+            <span class="stat-meta">of {{ res.rulesEvaluated }} rules evaluated</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Missing Information</span>
+            <span class="stat-value">{{ missingConfigConditions().length }}</span>
+            <span class="stat-meta">Unprovided fact fields</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Derived Facts</span>
+            <span class="stat-value">{{ res.factsDerived }}</span>
+            <span class="stat-meta">Completed in {{ res.iterations }} iteration(s)</span>
+          </div>
+        </div>
+
+        <!-- Detected Issues & Supported Conclusions -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Detected Issues &amp; Supported Conclusions</h2>
+              <p class="card-subtitle">Plain-language summary of what the diagnostic engine found</p>
+            </div>
+            <button type="button" class="btn btn-primary" (click)="setStep('explanation')">
+              View Full Explanation →
+            </button>
+          </div>
+          <div class="card-body">
+            @if (explanation()?.conclusionExplanations?.length) {
+              <div class="findings-list">
+                @for (conc of explanation()!.conclusionExplanations; track conc.conclusionCode + '-' + (conc.derivedFactId || '')) {
+                  <article class="finding-card" [class]="'finding-card finding-' + (conc.severity || 'INFO').toLowerCase()">
+                    <div class="flex items-center justify-between gap-2 wrap">
+                      <div class="flex items-center gap-2 wrap">
+                        <app-status-badge
+                          [label]="conc.severity || 'INFO'"
+                          [tone]="severityTone(conc.severity)"
+                        ></app-status-badge>
+                        <app-status-badge
+                          [label]="humanizeEnum(conc.certainty)"
+                          [tone]="certaintyTone(conc.certainty)"
+                          [dot]="true"
+                        ></app-status-badge>
+                      </div>
+                      <span class="text-small text-muted">{{ conc.producingRuleName || conc.producingRuleId }}</span>
+                    </div>
+
+                    <p class="finding-message mt-2">
+                      {{ friendlyConclusion(conc.conclusionMessage, conc.conclusionCode, conc.supportingEvidence) }}
+                    </p>
+                    <p class="text-small text-secondary mt-2">{{ conc.certaintyRationale }}</p>
+
+                    @if (conc.producingRuleId && ruleRecommendation(conc.producingRuleId)) {
+                      <div class="recommendation-box mt-2">
+                        <strong>Recommended next step:</strong> {{ ruleRecommendation(conc.producingRuleId) }}
+                      </div>
+                    }
+
+                    @if (conc.supportingEvidence.length > 0) {
+                      <div class="evidence-chips mt-2">
+                        <span class="text-small text-muted font-medium">Evidence:</span>
+                        @for (ev of conc.supportingEvidence; track ev.evidenceId) {
+                          <span class="code-chip">
+                            {{ ev.factName }} = {{ formatFactValue(ev.value) }}
+                            @if (!ev.verified) { (unverified) }
+                          </span>
+                        }
+                      </div>
+                    }
+
+                    <details class="tiny-details mt-2">
+                      <summary>Technical details</summary>
+                      <div class="text-small mt-2">
+                        Code: <span class="mono">{{ conc.conclusionCode }}</span> ·
+                        Rule ID: <span class="mono">{{ conc.producingRuleId || '—' }}</span> ·
+                        Derived fact: <span class="mono">{{ conc.derivedFactName }} = {{ formatFactValue(conc.derivedFactValue) }}</span>
+                      </div>
+                    </details>
+                  </article>
+                }
+              </div>
+            } @else if (firedRules().length > 0) {
+              <div class="findings-list">
+                @for (ruleEval of firedRules(); track ruleEval.ruleId) {
+                  <article class="finding-card">
+                    <div class="font-semibold">{{ ruleEval.ruleName || ruleEval.ruleId }}</div>
+                    <p class="finding-message mt-2">{{ friendlyRuleMessage(ruleEval) }}</p>
+                    <details class="tiny-details mt-2">
+                      <summary>Technical details</summary>
+                      <span class="mono text-small">Rule ID: {{ ruleEval.ruleId }}</span>
+                    </details>
+                  </article>
+                }
+              </div>
+            } @else {
+              <app-empty-state
+                icon="✓"
+                title="No issues detected from the supplied facts"
+                message="None of the diagnostic rules matched. Check whether any required facts are missing below."
+              ></app-empty-state>
+            }
+          </div>
+        </section>
+
+        <!-- Missing Configuration -->
+        @if (missingConfigConditions().length > 0) {
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Missing Information</h2>
+                <p class="card-subtitle">
+                  Supplying these facts may allow additional diagnostic checks to complete.
+                </p>
+              </div>
+              @if (isOpen()) {
+                <button type="button" class="btn btn-secondary btn-sm" (click)="setStep('information')">
+                  + Provide Missing Facts
+                </button>
+              }
+            </div>
+            <div class="card-body-flush table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Information Needed</th>
+                    <th>Required By Check</th>
+                    <th>Details</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (miss of missingConfigConditions(); track miss.field) {
+                    <tr>
+                      <td class="mono font-medium text-small">{{ miss.field }}</td>
+                      <td>{{ miss.ruleName }}</td>
+                      <td class="text-secondary">{{ miss.message }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+
+        <!-- Rules fired vs did not fire -->
+        <div class="grid grid-2">
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Rules That Fired ({{ firedRules().length }})</h2>
+            </div>
+            <div class="card-body">
+              @for (r of firedRules(); track r.ruleId) {
+                <div class="rule-summary-row">
+                  <div>
+                    <div class="font-medium">{{ r.ruleName || r.ruleId }}</div>
+                    <div class="text-small text-muted mono">{{ r.ruleId }} · iteration {{ r.iteration }}</div>
+                  </div>
+                  <app-status-badge label="Matched" tone="success"></app-status-badge>
+                </div>
+              } @empty {
+                <p class="text-small text-muted">No rules matched.</p>
+              }
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Rules That Did Not Fire ({{ notFiredRules().length }})</h2>
+            </div>
+            <div class="card-body">
+              @for (r of notFiredRules(); track r.ruleId) {
+                <div class="rule-summary-row">
+                  <div>
+                    <div class="font-medium">{{ r.ruleName || r.ruleId }}</div>
+                    <div class="text-small text-muted mono">{{ r.ruleId }}</div>
+                  </div>
+                  <app-status-badge [label]="humanizeEnum(r.status)" tone="neutral"></app-status-badge>
+                </div>
+              } @empty {
+                <p class="text-small text-muted">Every evaluated rule fired.</p>
+              }
+            </div>
+          </section>
+        </div>
+
+        <!-- Expandable Technical Details -->
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Technical Details</h2>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              (click)="showTechnicalDetails.update(v => !v)"
+            >
+              {{ showTechnicalDetails() ? 'Hide' : 'Show' }}
+            </button>
+          </div>
+          @if (showTechnicalDetails()) {
+            <div class="card-body">
+              <dl class="detail-list">
+                <dt>Execution ID</dt>
+                <dd class="mono">{{ res.executionId }}</dd>
+                <dt>Knowledge Base</dt>
+                <dd class="mono">{{ res.knowledgeBaseId }} v{{ res.knowledgeBaseVersion }}</dd>
+                <dt>Mode</dt>
+                <dd class="mono">{{ res.mode }}</dd>
+                <dt>Termination Reason</dt>
+                <dd class="mono">{{ res.terminationReason }}</dd>
+                <dt>Started / Ended</dt>
+                <dd>{{ formatDateTime(res.startedAt) }} → {{ formatDateTime(res.endedAt) }}</dd>
+                <dt>Diagnostics</dt>
+                <dd>{{ res.diagnostics.length }}</dd>
+              </dl>
+              @if (res.diagnostics.length > 0) {
+                <ul class="mt-3 text-small">
+                  @for (diag of res.diagnostics; track $index) {
+                    <li>
+                      <span class="code-chip">{{ diag.code }}</span>
+                      {{ diag.message }}
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+        </section>
+      }
+    }
+
+    <!-- STEP 5: EXPLANATION -->
+    @if (activeStep() === 'explanation') {
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Detailed Explanation &amp; Reasoning Trace</h2>
+            <p class="card-subtitle">
+              Retrieved directly from the backend Explanation API for execution
+              <span class="mono">{{ executionResult()?.executionId }}</span>.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 wrap">
+            <select
+              class="select"
+              style="width: auto"
+              [ngModel]="explanationDetailLevel()"
+              (ngModelChange)="explanationDetailLevel.set($event); fetchExplanation()"
+              aria-label="Explanation detail level"
+            >
+              <option value="SUMMARY">Summary</option>
+              <option value="STANDARD">Standard</option>
+              <option value="DETAILED">Detailed</option>
+            </select>
+
+            @if (availableConclusionCodes().length > 1) {
+              <select
+                class="select"
+                style="width: auto"
+                [ngModel]="explanationConclusionFilter()"
+                (ngModelChange)="explanationConclusionFilter.set($event); fetchExplanation()"
+                aria-label="Filter by conclusion code"
+              >
+                <option value="">All conclusions</option>
+                @for (code of availableConclusionCodes(); track code) {
+                  <option [value]="code">{{ code }}</option>
+                }
+              </select>
+            }
+
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              [disabled]="loadingExplanation()"
+              (click)="fetchExplanation()"
+            >
+              Refresh
+            </button>
+          </div>
+        </div>
+
+        <div class="card-body">
+          @if (loadingExplanation()) {
+            <app-loading-state message="Generating evidence-backed explanation..." [compact]="true"></app-loading-state>
+          } @else if (explanationError()) {
+            <div class="alert alert-danger">{{ explanationError() }}</div>
+          } @else if (explanation(); as exp) {
+            <div class="alert alert-info mb-4">
+              <div>
+                <strong>Summary ({{ exp.detailLevel }}):</strong>
+                {{ exp.summary || 'Explanation generated.' }}
+              </div>
+            </div>
+
+            @if (exp.limitations.length > 0) {
+              <div class="alert alert-warning mb-4">
+                <div>
+                  <strong>Limitations &amp; missing evidence:</strong>
+                  <ul class="plain-list mt-2">
+                    @for (lim of exp.limitations; track $index) {
+                      <li>{{ lim }}</li>
+                    }
+                  </ul>
+                </div>
+              </div>
+            }
+
+            <!-- Derivation Chains -->
+            @if (exp.conclusionExplanations.length > 0) {
+              <h3 class="card-title mb-2">How Conclusions Were Reached</h3>
+              <div class="flex-col gap-3 mb-4">
+                @for (conc of exp.conclusionExplanations; track conc.conclusionCode + '-' + (conc.derivedFactId || '')) {
+                  <div class="explanation-block">
+                    <div class="flex items-center gap-2 wrap mb-2">
+                      <span class="font-semibold">
+                        {{ friendlyConclusion(conc.conclusionMessage, conc.conclusionCode, conc.supportingEvidence) }}
+                      </span>
+                      <app-status-badge
+                        [label]="humanizeEnum(conc.certainty)"
+                        [tone]="certaintyTone(conc.certainty)"
+                      ></app-status-badge>
+                    </div>
+                    <p class="text-small text-secondary mb-2">{{ conc.certaintyRationale }}</p>
+                    @if (conc.derivationChain) {
+                      <app-derivation-node [node]="conc.derivationChain"></app-derivation-node>
+                    }
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- Evaluated Rules Breakdown -->
+            @if (exp.ruleExplanations.length > 0) {
+              <h3 class="card-title mb-2">Rule-by-Rule Evaluation</h3>
+              <div class="flex-col gap-3 mb-4">
+                @for (ruleExp of exp.ruleExplanations; track ruleExp.ruleId) {
+                  <article class="rule-exp-card">
+                    <div class="flex items-center justify-between gap-2 wrap">
+                      <div class="flex items-center gap-2 wrap">
+                        <span class="font-semibold">{{ ruleExp.ruleName || ruleExp.ruleId }}</span>
+                        <span class="code-chip">{{ ruleExp.ruleId }}</span>
+                      </div>
+                      <app-status-badge
+                        [label]="humanizeEnum(ruleExp.status)"
+                        [tone]="ruleExp.matched ? 'success' : 'neutral'"
+                      ></app-status-badge>
+                    </div>
+                    <p class="text-small text-secondary mt-2">{{ ruleExp.summary }}</p>
+
+                    @if (ruleExp.conditionExplanations.length > 0) {
+                      <div class="table-wrap mt-2">
+                        <table class="table">
+                          <thead>
+                            <tr>
+                              <th>Condition</th>
+                              <th>Outcome</th>
+                              <th>Actual</th>
+                              <th>Explanation</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (cond of ruleExp.conditionExplanations; track $index) {
+                              <tr>
+                                <td class="mono text-small">
+                                  {{ cond.field }} {{ getOperatorCode(cond.operator) }}
+                                  @if (cond.expectedValue !== undefined && cond.expectedValue !== null) {
+                                    {{ formatFactValue(cond.expectedValue) }}
+                                  }
+                                </td>
+                                <td>
+                                  <app-status-badge
+                                    [label]="humanizeEnum(cond.outcome)"
+                                    [tone]="cond.matched ? 'success' : cond.outcome === 'MISSING' ? 'warning' : 'neutral'"
+                                  ></app-status-badge>
+                                </td>
+                                <td class="mono text-small">
+                                  {{ cond.factPresent ? formatFactValue(cond.actualValue) : 'Missing' }}
+                                </td>
+                                <td class="text-small">{{ cond.summary }}</td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                    }
+
+                    @if (ruleExp.missingFacts.length > 0) {
+                      <div class="text-small text-muted mt-2">
+                        Missing facts: <span class="mono">{{ ruleExp.missingFacts.join(', ') }}</span>
+                      </div>
+                    }
+                  </article>
+                }
+              </div>
+            }
+
+            <!-- Facts Used / Evidence -->
+            @if (exp.evidence.length > 0) {
+              <h3 class="card-title mb-2">Evidence Inventory</h3>
+              <div class="table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Fact</th>
+                      <th>Value</th>
+                      <th>Kind</th>
+                      <th>Verification</th>
+                      <th>Source</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (ev of exp.evidence; track ev.evidenceId) {
+                      <tr>
+                        <td class="mono text-small">{{ ev.factName }}</td>
+                        <td class="mono text-small">{{ formatFactValue(ev.value) }}</td>
+                        <td>
+                          <app-status-badge
+                            [label]="ev.kind"
+                            [tone]="ev.kind === 'CONFIRMED' ? 'success' : ev.kind === 'MISSING' ? 'danger' : ev.kind === 'DERIVED' ? 'info' : 'neutral'"
+                          ></app-status-badge>
+                        </td>
+                        <td>
+                          <app-status-badge
+                            [label]="ev.verified ? 'Verified' : 'Unverified'"
+                            [tone]="ev.verified ? 'success' : 'warning'"
+                          ></app-status-badge>
+                        </td>
+                        <td class="text-small text-muted">{{ ev.provenance?.source || '—' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          }
+        </div>
+      </section>
+    }
+  }
+</div>
+
+<app-confirm-dialog
+  [open]="!!lifecycleAction()"
+  [title]="lifecycleAction() === 'complete' ? 'Complete Investigation' : 'Cancel Investigation'"
+  [message]="
+    lifecycleAction() === 'complete'
+      ? 'Completing this investigation locks all facts in read-only mode while preserving every observation and derived finding.'
+      : 'Cancelling this investigation is permanent and locks all facts in read-only mode.'
+  "
+  [confirmLabel]="lifecycleAction() === 'complete' ? 'Mark Complete' : 'Cancel Investigation'"
+  [destructive]="lifecycleAction() === 'cancel'"
+  [busy]="lifecycleBusy()"
+  (confirmed)="confirmLifecycleAction()"
+  (cancelled)="lifecycleAction.set(null)"
+></app-confirm-dialog>

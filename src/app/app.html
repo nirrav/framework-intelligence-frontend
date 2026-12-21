@@ -1,0 +1,136 @@
+<div class="shell" [class.sidebar-open]="sidebarOpen()">
+  @if (sidebarOpen()) {
+    <div class="sidebar-backdrop" (click)="closeSidebar()"></div>
+  }
+
+  <aside class="sidebar" aria-label="Primary navigation">
+    <div class="sidebar-brand">
+      <div class="brand-mark" aria-hidden="true">F</div>
+      <div class="brand-text">
+        <div class="brand-name">Framework Intelligence</div>
+        <div class="brand-sub">Engine · Local Console</div>
+      </div>
+    </div>
+
+    <div class="experience-switch" role="group" aria-label="Workspace experience">
+      <button
+        type="button"
+        class="switch-btn"
+        [class.active]="modeService.mode() === 'trainer'"
+        (click)="switchExperience('trainer')"
+      >
+        Trainer
+      </button>
+      <button
+        type="button"
+        class="switch-btn"
+        [class.active]="modeService.mode() === 'investigator'"
+        (click)="switchExperience('investigator')"
+      >
+        Investigator
+      </button>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-section-title">Knowledge Management</div>
+        @for (item of trainerNav; track item.route) {
+          <a
+            class="nav-link"
+            [routerLink]="item.route"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: !!item.exact }"
+          >
+            <span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>
+            <span>{{ item.label }}</span>
+          </a>
+        }
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-section-title">Investigation Workspace</div>
+        @for (item of investigatorNav; track item.route) {
+          <a
+            class="nav-link"
+            [routerLink]="item.route"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: !!item.exact }"
+          >
+            <span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>
+            <span>{{ item.label }}</span>
+          </a>
+        }
+      </div>
+
+      <div class="nav-section nav-section-bottom">
+        <div class="nav-section-title">System</div>
+        @for (item of sharedNav; track item.route) {
+          <a
+            class="nav-link"
+            [routerLink]="item.route"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: !!item.exact }"
+          >
+            <span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>
+            <span>{{ item.label }}</span>
+          </a>
+        }
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="local-indicator">
+        <span class="local-dot"></span>
+        <span>Local-only runtime</span>
+      </div>
+      <div class="sidebar-footer-meta">API proxy: <span class="mono">/api/v1</span></div>
+    </div>
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button
+          type="button"
+          class="menu-btn"
+          (click)="toggleSidebar()"
+          aria-label="Toggle navigation menu"
+        >
+          ☰
+        </button>
+        <div class="topbar-title-group">
+          <span class="topbar-app-name">Framework Intelligence Engine</span>
+          <span class="topbar-sep">/</span>
+          <span class="topbar-mode">{{ modeLabel() }}</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="topbar-mode-pills" role="group" aria-label="Switch experience">
+          <button
+            type="button"
+            class="pill-btn"
+            [class.active]="modeService.mode() === 'trainer'"
+            (click)="switchExperience('trainer')"
+          >
+            Trainer / Configurator
+          </button>
+          <button
+            type="button"
+            class="pill-btn"
+            [class.active]="modeService.mode() === 'investigator'"
+            (click)="switchExperience('investigator')"
+          >
+            Investigation Workspace
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+</div>
+
+<app-toast-container></app-toast-container>

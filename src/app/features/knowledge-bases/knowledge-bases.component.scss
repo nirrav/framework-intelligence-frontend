@@ -1,0 +1,32 @@
+.filters-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.search-input {
+  max-width: 340px;
+}
+
+.filter-select {
+  max-width: 210px;
+}
+
+.desc-cell {
+  max-width: 320px;
+  color: var(--fie-text-secondary);
+}
+
+.mb-2 {
+  margin-bottom: 8px;
+}
+
+.mb-4 {
+  margin-bottom: 16px;
+}
+
+.ml-1 {
+  margin-left: 6px;
+}

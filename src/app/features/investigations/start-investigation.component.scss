@@ -1,0 +1,8 @@
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--fie-border);
+  flex-wrap: wrap;
+}

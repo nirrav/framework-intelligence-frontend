@@ -1,0 +1,155 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Settings &amp; Backend Status</h1>
+      <p class="page-subtitle">
+        Local API connectivity, default inference limits, and current backend capability summary.
+      </p>
+    </div>
+    <button
+      type="button"
+      class="btn btn-secondary"
+      [disabled]="checking()"
+      (click)="checkBackendConnection()"
+    >
+      {{ checking() ? 'Checking...' : 'Check Connection' }}
+    </button>
+  </div>
+
+  <div class="grid grid-2">
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Backend Connectivity</h2>
+        <app-status-badge
+          [label]="
+            connectionState() === 'online'
+              ? 'Connected'
+              : connectionState() === 'offline'
+                ? 'Offline'
+                : 'Checking'
+          "
+          [tone]="
+            connectionState() === 'online'
+              ? 'success'
+              : connectionState() === 'offline'
+                ? 'danger'
+                : 'neutral'
+          "
+          [dot]="true"
+        ></app-status-badge>
+      </div>
+      <div class="card-body">
+        <p class="text-secondary">{{ connectionMessage() }}</p>
+        <hr class="divider mt-3" />
+        <dl class="detail-list mt-3">
+          <dt>API Base Path</dt>
+          <dd class="mono">{{ apiConfig.baseUrl }}</dd>
+          <dt>Dev Proxy Target</dt>
+          <dd class="mono">http://localhost:8080</dd>
+          <dt>Knowledge Bases Endpoint</dt>
+          <dd class="mono">{{ apiConfig.endpoints.knowledgeBases }}</dd>
+          <dt>Investigations Endpoint</dt>
+          <dd class="mono">{{ apiConfig.endpoints.investigations }}</dd>
+        </dl>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Default Inference Safeguards</h2>
+      </div>
+      <div class="card-body">
+        <dl class="detail-list">
+          <dt>Default Max Iterations</dt>
+          <dd class="mono">{{ apiConfig.defaultInferenceLimits.maxIterations }}</dd>
+          <dt>Default Max Derived Facts</dt>
+          <dd class="mono">{{ apiConfig.defaultInferenceLimits.maxDerivedFacts }}</dd>
+          <dt>Sample Knowledge Base</dt>
+          <dd class="mono">{{ apiConfig.sampleKnowledgeBasePath }}</dd>
+          <dt>Runtime Mode</dt>
+          <dd>Local-only (no external AI or cloud API calls)</dd>
+        </dl>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Current Backend API Capabilities &amp; Limitations</h2>
+        <p class="card-subtitle">
+          This frontend integrates strictly with existing Spring Boot endpoints without inventing
+          missing routes.
+        </p>
+      </div>
+    </div>
+    <div class="card-body-flush table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>Status</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="font-medium">Knowledge base CRUD &amp; immutable versioning</td>
+            <td><app-status-badge label="Supported" tone="success"></app-status-badge></td>
+            <td class="text-secondary">
+              <span class="mono">GET/POST/PUT/DELETE /api/v1/knowledge-bases</span> and
+              <span class="mono">/versions</span>.
+            </td>
+          </tr>
+          <tr>
+            <td class="font-medium">Dry-run / validate-only KB endpoint</td>
+            <td><app-status-badge label="Not in backend" tone="warning"></app-status-badge></td>
+            <td class="text-secondary">
+              Validation runs inside <span class="mono">POST</span> (register) and
+              <span class="mono">PUT</span> (publish new version).
+            </td>
+          </tr>
+          <tr>
+            <td class="font-medium">Investigation &amp; fact lifecycle management</td>
+            <td><app-status-badge label="Supported" tone="success"></app-status-badge></td>
+            <td class="text-secondary">
+              Full CRUD plus <span class="mono">complete</span>, <span class="mono">cancel</span>,
+              and <span class="mono">PATCH /status</span> transitions.
+            </td>
+          </tr>
+          <tr>
+            <td class="font-medium">Listing historical inference executions</td>
+            <td><app-status-badge label="Not in backend" tone="warning"></app-status-badge></td>
+            <td class="text-secondary">
+              Executions are stored in memory (<span class="mono">InMemoryExecutionRegistry</span>).
+              The UI caches recent execution IDs per browser session.
+            </td>
+          </tr>
+          <tr>
+            <td class="font-medium">Evidence-backed explanations</td>
+            <td><app-status-badge label="Supported" tone="success"></app-status-badge></td>
+            <td class="text-secondary">
+              <span class="mono">GET/POST /api/v1/investigations/{{ '{' }}id{{ '}' }}/inferences/{{ '{' }}execId{{ '}' }}/explanations</span>
+              at SUMMARY, STANDARD, and DETAILED levels.
+            </td>
+          </tr>
+          <tr>
+            <td class="font-medium">Authentication &amp; role-based access</td>
+            <td><app-status-badge label="Not implemented" tone="neutral"></app-status-badge></td>
+            <td class="text-secondary">
+              Both experiences are accessible through navigation for this local-only version.
+            </td>
+          </tr>
+          <tr>
+            <td class="font-medium">Dedicated activity / audit log endpoint</td>
+            <td><app-status-badge label="Not in backend" tone="warning"></app-status-badge></td>
+            <td class="text-secondary">
+              Dashboard activity is derived from <span class="mono">createdAt</span> and
+              <span class="mono">updatedAt</span> on knowledge base summaries.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

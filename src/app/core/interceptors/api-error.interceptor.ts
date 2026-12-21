@@ -1,0 +1,99 @@
+import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { Injector, inject } from '@angular/core';
+import { Router } from '@angular/router';
+import { catchError, throwError } from 'rxjs';
+import { API_CONFIG } from '../config/api.config';
+import { ApiErrorResponse } from '../models/api.models';
+import { AuthService } from '../services/auth.service';
+
+export class FieApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details: unknown[];
+  readonly timestamp?: string;
+
+  constructor(payload: ApiErrorResponse) {
+    super(payload.message);
+    this.name = 'FieApiError';
+    this.status = payload.status;
+    this.code = payload.code;
+    this.details = payload.details ?? [];
+    this.timestamp = payload.timestamp;
+  }
+}
+
+function readCookie(name: string): string | null {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = document.cookie.match(new RegExp('(?:^|; )' + escaped + '=([^;]*)'));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+export const apiErrorInterceptor: HttpInterceptorFn = (req, next) => {
+  const injector = inject(Injector);
+  const router = inject(Router);
+
+  let outgoing = req;
+  if (req.url.startsWith('/api/')) {
+    const isMutating = !['GET', 'HEAD', 'OPTIONS'].includes(req.method.toUpperCase());
+    const xsrfToken = isMutating ? readCookie('XSRF-TOKEN') : null;
+    outgoing = req.clone({
+      withCredentials: true,
+      setHeaders: xsrfToken ? { 'X-XSRF-TOKEN': xsrfToken } : {},
+    });
+  }
+
+  return next(outgoing).pipe(
+    catchError((error: HttpErrorResponse) => {
+      if (error.status === 0) {
+        return throwError(
+          () =>
+            new FieApiError({
+              status: 0,
+              code: 'BACKEND_UNREACHABLE',
+              message:
+                'Cannot reach the FIE backend server at http://localhost:8080. Make sure the Spring Boot application is running.',
+              details: [],
+            }),
+        );
+      }
+
+      const isAuthCheckEndpoint =
+        req.url.startsWith(API_CONFIG.endpoints.auth.csrf) ||
+        req.url.startsWith(API_CONFIG.endpoints.auth.login) ||
+        req.url.startsWith(API_CONFIG.endpoints.auth.me) ||
+        req.url.startsWith(API_CONFIG.endpoints.auth.session) ||
+        req.url.startsWith(API_CONFIG.endpoints.auth.logout);
+
+      if (error.status === 401 && !isAuthCheckEndpoint) {
+        const auth = injector.get(AuthService);
+        auth.handleSessionExpired();
+        void router.navigate(['/login'], { queryParams: { reason: 'expired' } });
+      }
+
+      const body = error.error;
+      if (body && typeof body === 'object' && 'message' in body && 'code' in body) {
+        const apiBody = body as Partial<ApiErrorResponse>;
+        return throwError(
+          () =>
+            new FieApiError({
+              status: apiBody.status ?? error.status,
+              code: apiBody.code ?? `HTTP_${error.status}`,
+              message: apiBody.message ?? error.message ?? 'Request failed.',
+              details: Array.isArray(apiBody.details) ? apiBody.details : [],
+              timestamp: apiBody.timestamp,
+            }),
+        );
+      }
+
+      return throwError(
+        () =>
+          new FieApiError({
+            status: error.status,
+            code: `HTTP_${error.status}`,
+            message: error.statusText || 'Unexpected server error.',
+            details: [],
+          }),
+      );
+    }),
+  );
+};
