@@ -28,6 +28,7 @@ export class TrainerLayoutComponent {
     { label: 'Dashboard', route: '/trainer/dashboard', exact: true },
     { label: 'Incidents', route: '/trainer/incidents' },
     { label: 'DebugSim Manager', route: '/debugsim/trainer' },
+    { label: 'User Management', route: '/trainer/users' },
     { label: 'Account', route: '/trainer/settings' },
   ];
 

@@ -196,6 +196,9 @@ export interface IncidentUploadResponse {
   message: string;
   incident?: IncidentSummaryView | null;
   warnings: string[];
+  indexed?: boolean | null;
+  fts5Enabled?: boolean | null;
+  searchEngine?: string | null;
 }
 
 export interface IncidentImportSummary {
@@ -369,4 +372,147 @@ export interface DeveloperDashboardResponse {
   recentConversations: DeveloperConversationRecord[];
   recentIncidents: SearchResultItem[];
   searchEngine: string;
+}
+
+// ---------------------------------------------------------------------------
+// Learner Shared Knowledge & Guided Mentor (Anti-Spoiler Projections)
+// ---------------------------------------------------------------------------
+
+export type LearnerSenderType = 'LEARNER' | 'MENTOR';
+
+export interface LearnerSearchResultItem {
+  incidentId: string;
+  title: string;
+  technology: string;
+  category?: string | null;
+  difficulty?: string | null;
+  tags: string[];
+  matchedAreas: string[];
+  relevanceScore: number;
+  snippet: string;
+  hasDebugSimScenario: boolean;
+  debugSimScenarioId?: string | null;
+}
+
+export interface LearnerSearchResponse {
+  query: string;
+  searchEngine: string;
+  page: number;
+  size: number;
+  totalHits: number;
+  expandedConcepts: string[];
+  results: LearnerSearchResultItem[];
+}
+
+export interface LearnerIncidentView {
+  id: string;
+  title: string;
+  technology: string;
+  category?: string | null;
+  difficulty?: string | null;
+  severity?: string | null;
+  description: string;
+  scenarioSummary: string;
+  symptoms: string[];
+  expectedBehavior?: string | null;
+  actualBehavior?: string | null;
+  errorMessages: string[];
+  exceptionNames: string[];
+  guidedInvestigationSteps: string[];
+  revealedHints: string[];
+  totalHintCount: number;
+  technicalConcepts: string[];
+  tags: string[];
+  hasDebugSimScenario: boolean;
+  debugSimScenarioId?: string | null;
+  publishedAt?: string | null;
+  updatedAt: string;
+}
+
+export interface LearnerHintResponse {
+  incidentId: string;
+  hintLevel: number;
+  totalHintCount: number;
+  hintText: string;
+  source: string;
+}
+
+export interface LearnerConceptExplanation {
+  title: string;
+  category: string;
+  explanation: string;
+  verificationGuidance: string;
+}
+
+export interface LearnerIncidentReference {
+  incidentId: string;
+  title: string;
+  technology: string;
+  category?: string | null;
+  difficulty?: string | null;
+  hasDebugSimScenario: boolean;
+  debugSimScenarioId?: string | null;
+}
+
+export interface LearnerMentorAnswer {
+  guidanceSummary: string;
+  spoilerGuardTriggered: boolean;
+  relevantSymptoms: string[];
+  relevantErrors: string[];
+  conceptsToReview: LearnerConceptExplanation[];
+  investigationPrompts: string[];
+  hint?: string | null;
+  hintLevel: number;
+  totalHintCount: number;
+  referencedIncidents: LearnerIncidentReference[];
+  limitations: string[];
+  formattedSummary: string;
+}
+
+export interface AskLearnerMentorRequest {
+  question: string;
+  conversationId?: string | null;
+  technology?: string | null;
+  category?: string | null;
+  difficulty?: string | null;
+  hintLevel?: number | null;
+  requestHint?: boolean;
+}
+
+export interface AskLearnerMentorResponse {
+  conversationId: string;
+  messageId: string;
+  answer: LearnerMentorAnswer;
+  expandedConcepts: string[];
+  followUpContextUsed: boolean;
+}
+
+export interface LearnerConversationRecord {
+  id: string;
+  learnerUserId: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LearnerConversationMessageRecord {
+  id: string;
+  conversationId: string;
+  senderType: LearnerSenderType;
+  content: string;
+  incidentReferences: LearnerIncidentReference[];
+  metadata?: {
+    answer?: LearnerMentorAnswer;
+    spoilerGuardTriggered?: boolean;
+    hintLevel?: number;
+    totalHintCount?: number;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+}
+
+export interface LearnerConversationDetailResponse {
+  conversation: LearnerConversationRecord;
+  messages: LearnerConversationMessageRecord[];
+  totalMessages: number;
 }

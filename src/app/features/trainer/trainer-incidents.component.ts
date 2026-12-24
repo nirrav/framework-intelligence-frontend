@@ -2,15 +2,11 @@ import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subject, Subscription, of } from 'rxjs';
-import { catchError, exhaustMap, finalize, switchMap } from 'rxjs/operators';
+import { catchError, finalize, switchMap } from 'rxjs/operators';
 import {
-  IncidentImportSummary,
-  IncidentReindexSummary,
   IncidentSearchParams,
   IncidentStatus,
-  IncidentSyncSummary,
   IncidentUploadRecord,
-  IncidentValidationReport,
   SearchResponse,
   SearchResultItem,
 } from '../../core/models/incident-platform.models';
@@ -38,74 +34,15 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
         <div>
           <h1 class="page-title">Incident Management</h1>
           <p class="page-subtitle">
-            Validate, upload, publish, archive, version, and manage centralized incident records.
+            Browse and manage the centralized knowledge generated automatically from trainer-created DebugSim scenarios. Published incidents are shared with the Developer and Learner mentors.
           </p>
         </div>
         <div class="header-actions">
-          <button
-            type="button"
-            class="btn btn-secondary"
-            [disabled]="syncingDebugSim()"
-            (click)="syncFromDebugSim()"
-          >
-            {{ syncingDebugSim() ? 'Syncing...' : 'Sync DebugSim' }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-secondary"
-            [disabled]="reindexing()"
-            (click)="rebuildSearchIndex()"
-          >
-            {{ reindexing() ? 'Reindexing...' : 'Rebuild Index' }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-secondary"
-            [disabled]="importingConfig()"
-            (click)="importFromConfig()"
-          >
-            {{ importingConfig() ? 'Importing...' : 'Import from Configuration' }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-primary"
-            (click)="uploadOpen.set(true)"
-          >
-            + Upload Incident JSON
-          </button>
+          <a class="btn btn-primary" routerLink="/debugsim/trainer">
+            Manage DebugSim Scenarios
+          </a>
         </div>
       </div>
-
-      @if (importSummary(); as sum) {
-        <div class="alert alert-info" role="status">
-          <div>
-            <strong>Configuration import complete:</strong>
-            Discovered {{ sum.filesDiscovered }} · Imported {{ sum.successfullyImported }} ·
-            Already imported {{ sum.alreadyImported }} · Duplicates {{ sum.duplicateFiles }} ·
-            Failures {{ sum.validationFailures + sum.failedImports }}
-          </div>
-        </div>
-      }
-
-      @if (syncSummary(); as sync) {
-        <div class="alert alert-info" role="status">
-          <div>
-            <strong>DebugSim sync complete:</strong>
-            Scanned {{ sync.scenariosScanned }} · Imported {{ sync.imported }} ·
-            Updated {{ sync.updated }} · Already in sync {{ sync.alreadyInSync }} ·
-            Failed {{ sync.failed }}
-          </div>
-        </div>
-      }
-
-      @if (reindexSummary(); as idx) {
-        <div class="alert alert-success" role="status">
-          <div>
-            <strong>Search index rebuilt:</strong>
-            Reindexed {{ idx.reindexed }} of {{ idx.totalIncidents }} incident(s) using {{ idx.searchEngine }}.
-          </div>
-        </div>
-      }
 
       <div class="tabs" role="tablist" aria-label="Incident management sections">
         <button
@@ -125,11 +62,11 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
           type="button"
           class="tab-btn"
           role="tab"
-          [attr.aria-selected]="activeTab() === 'uploads'"
-          [class.active]="activeTab() === 'uploads'"
-          (click)="openUploadsTab()"
+          [attr.aria-selected]="activeTab() === 'history'"
+          [class.active]="activeTab() === 'history'"
+          (click)="openHistoryTab()"
         >
-          Upload History
+          Ingestion History
         </button>
       </div>
 
@@ -197,7 +134,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
               <div style="padding: 20px">
                 <app-empty-state
                   title="No incidents found"
-                  message="Upload a validated incident JSON file or import from configuration."
+                  message="Import or publish scenarios in DebugSim Content Manager to populate the centralized incident knowledge base automatically."
                 ></app-empty-state>
               </div>
             } @else {
@@ -320,15 +257,15 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
       } @else {
         <div class="card">
           <div class="card-body-flush">
-            @if (loadingUploads()) {
+            @if (loadingHistory()) {
               <div style="padding: 20px">
-                <app-loading-state message="Loading upload history..."></app-loading-state>
+                <app-loading-state message="Loading ingestion history..."></app-loading-state>
               </div>
             } @else if (uploads().length === 0) {
               <div style="padding: 20px">
                 <app-empty-state
-                  title="No uploads recorded"
-                  message="Validation and upload operations will appear in this audit list."
+                  title="No ingestion records"
+                  message="Centralized incident registrations created from DebugSim imports and updates appear here."
                 ></app-empty-state>
               </div>
             } @else {
@@ -337,7 +274,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
                   <thead>
                     <tr>
                       <th>Timestamp</th>
-                      <th>File</th>
+                      <th>Source</th>
                       <th>Incident ID</th>
                       <th>Format</th>
                       <th>Outcome</th>
@@ -378,127 +315,6 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
       }
     </div>
 
-    <!-- Upload & Validate Modal -->
-    @if (uploadOpen()) {
-      <div class="modal-backdrop" role="dialog" aria-modal="true" (click)="closeUpload()">
-        <div class="modal-panel modal-panel-lg" (click)="$event.stopPropagation()">
-          <div class="modal-header">
-            <div>
-              <h2 class="card-title">Upload Incident JSON</h2>
-              <p class="card-subtitle">Validate against backend schema rules before importing.</p>
-            </div>
-            <button type="button" class="btn btn-ghost btn-sm" (click)="closeUpload()" aria-label="Close">×</button>
-          </div>
-          <div class="modal-body flex-col gap-3">
-            <div class="form-field">
-              <label class="form-label" for="incidentFileInput">Select JSON file</label>
-              <input
-                id="incidentFileInput"
-                type="file"
-                accept=".json,application/json"
-                class="input"
-                (change)="onFileSelected($event)"
-              />
-            </div>
-
-            <div class="form-grid">
-              <div class="form-field">
-                <label class="form-label" for="incidentFilename">Filename</label>
-                <input
-                  id="incidentFilename"
-                  type="text"
-                  class="input mono"
-                  [(ngModel)]="uploadFilename"
-                  placeholder="incident.json"
-                />
-              </div>
-              <div class="form-field">
-                <label class="form-label" for="incidentChangeNote">Change note (optional)</label>
-                <input
-                  id="incidentChangeNote"
-                  type="text"
-                  class="input"
-                  [(ngModel)]="changeNote"
-                  placeholder="Initial import or version summary"
-                />
-              </div>
-            </div>
-
-            <label class="flex items-center gap-2 text-small">
-              <input type="checkbox" [(ngModel)]="allowUpdate" />
-              <span>Allow updating an existing incident with the same ID (creates new version)</span>
-            </label>
-
-            <div class="form-field">
-              <label class="form-label" for="incidentJsonText">JSON Content</label>
-              <textarea
-                id="incidentJsonText"
-                class="textarea code-editor"
-                style="min-height: 200px"
-                [(ngModel)]="uploadJsonText"
-                (ngModelChange)="onJsonTextChanged()"
-                placeholder="Select a file above or paste incident JSON..."
-              ></textarea>
-            </div>
-
-            @if (uploadError()) {
-              <div class="alert alert-danger" role="alert">{{ uploadError() }}</div>
-            }
-
-            @if (validationReport(); as report) {
-              @if (report.valid) {
-                <div class="alert alert-success" role="status">
-                  <div>
-                    <strong>Valid {{ report.detectedFormat }}:</strong>
-                    {{ report.title || report.incidentId }}
-                    @if (report.technology) { · {{ report.technology }} }
-                    @if (report.duplicateId) { · <em>Existing ID detected (enable Allow Update to overwrite)</em> }
-                    @if (report.warnings.length > 0) {
-                      <ul class="diag-list">
-                        @for (w of report.warnings; track $index) {
-                          <li>Warning: {{ w }}</li>
-                        }
-                      </ul>
-                    }
-                  </div>
-                </div>
-              } @else {
-                <div class="alert alert-danger" role="alert">
-                  <div>
-                    <strong>Validation failed ({{ report.errors.length }} error(s)):</strong>
-                    <ul class="diag-list">
-                      @for (e of report.errors; track $index) {
-                        <li>{{ e }}</li>
-                      }
-                    </ul>
-                  </div>
-                </div>
-              }
-            }
-          </div>
-          <div class="modal-footer">
-            <button
-              type="button"
-              class="btn btn-secondary"
-              [disabled]="validating() || uploading() || !uploadJsonText.trim()"
-              (click)="validateNow()"
-            >
-              {{ validating() ? 'Validating...' : 'Validate JSON' }}
-            </button>
-            <button type="button" class="btn btn-ghost" (click)="closeUpload()">Cancel</button>
-            <button
-              type="button"
-              class="btn btn-primary"
-              [disabled]="!canImport()"
-              (click)="triggerUpload()"
-            >
-              {{ uploading() ? 'Uploading...' : 'Import Incident' }}
-            </button>
-          </div>
-        </div>
-      </div>
-    }
-
     <app-confirm-dialog
       [open]="deleteTarget() !== null"
       title="Delete incident?"
@@ -533,35 +349,17 @@ export class TrainerIncidentsComponent implements OnInit, OnDestroy {
   private readonly notifications = inject(NotificationService);
   protected readonly formatDateTime = formatDateTime;
 
-  protected readonly activeTab = signal<'list' | 'uploads'>('list');
+  protected readonly activeTab = signal<'list' | 'history'>('list');
   protected readonly loading = signal(true);
-  protected readonly loadingUploads = signal(false);
+  protected readonly loadingHistory = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly response = signal<SearchResponse | null>(null);
   protected readonly uploads = signal<IncidentUploadRecord[]>([]);
-  protected readonly importSummary = signal<IncidentImportSummary | null>(null);
-  protected readonly importingConfig = signal(false);
-  protected readonly syncSummary = signal<IncidentSyncSummary | null>(null);
-  protected readonly syncingDebugSim = signal(false);
-  protected readonly reindexSummary = signal<IncidentReindexSummary | null>(null);
-  protected readonly reindexing = signal(false);
 
   protected query = '';
   protected technology = '';
   protected category = '';
   protected difficulty = '';
-
-  // Upload modal
-  protected readonly uploadOpen = signal(false);
-  protected uploadFilename = 'incident.json';
-  protected uploadJsonText = '';
-  protected changeNote = '';
-  protected allowUpdate = false;
-  protected selectedFile: File | null = null;
-  protected readonly validating = signal(false);
-  protected readonly uploading = signal(false);
-  protected readonly uploadError = signal<string | null>(null);
-  protected readonly validationReport = signal<IncidentValidationReport | null>(null);
 
   protected readonly deleteTarget = signal<SearchResultItem | null>(null);
   protected readonly deleting = signal(false);
@@ -573,7 +371,6 @@ export class TrainerIncidentsComponent implements OnInit, OnDestroy {
   });
 
   private readonly search$ = new Subject<IncidentSearchParams>();
-  private readonly upload$ = new Subject<void>();
   private readonly subs = new Subscription();
 
   ngOnInit(): void {
@@ -585,7 +382,9 @@ export class TrainerIncidentsComponent implements OnInit, OnDestroy {
             this.errorMessage.set(null);
             return this.incidentApi.listIncidents(params).pipe(
               catchError((err) => {
-                this.errorMessage.set(err?.message ?? 'Unable to load incidents.');
+                this.errorMessage.set(
+                  err?.error?.message ?? err?.message ?? 'Unable to load incidents.',
+                );
                 return of(null);
               }),
             );
@@ -597,56 +396,11 @@ export class TrainerIncidentsComponent implements OnInit, OnDestroy {
         }),
     );
 
-    this.subs.add(
-      this.upload$
-        .pipe(
-          exhaustMap(() => {
-            this.uploading.set(true);
-            this.uploadError.set(null);
-            const req$ = this.selectedFile
-              ? this.incidentApi.uploadFile(this.selectedFile, {
-                  allowUpdate: this.allowUpdate,
-                  changeNote: this.changeNote,
-                })
-              : this.incidentApi.uploadJson({
-                  filename: this.uploadFilename || 'incident.json',
-                  jsonContent: this.uploadJsonText,
-                  allowUpdate: this.allowUpdate,
-                  changeNote: this.changeNote || undefined,
-                });
-            return req$.pipe(finalize(() => this.uploading.set(false)));
-          }),
-        )
-        .subscribe({
-          next: (res) => {
-            const status = res.incident?.status ?? 'DRAFT';
-            const detail =
-              status === 'DRAFT'
-                ? `${res.message} Saved to database; publish it to make it visible to developers.`
-                : res.message;
-            this.notifications.success('Incident persisted', detail);
-            this.closeUpload();
-            this.runSearch(0);
-          },
-          error: (err) => {
-            const details = Array.isArray(err?.details) ? err.details.join(' ') : '';
-            this.uploadError.set(details || err?.error?.message || err?.message || 'Upload failed.');
-          },
-        }),
-    );
-
     this.runSearch(0);
   }
 
   ngOnDestroy(): void {
     this.subs.unsubscribe();
-  }
-
-  protected canImport(): boolean {
-    const rep = this.validationReport();
-    if (!rep || !rep.valid || this.uploading() || this.validating()) return false;
-    if (rep.duplicateId && !this.allowUpdate) return false;
-    return true;
   }
 
   protected runSearch(page: number): void {
@@ -661,12 +415,6 @@ export class TrainerIncidentsComponent implements OnInit, OnDestroy {
     });
   }
 
-  protected onJsonTextChanged(): void {
-    // Discard the stale File reference if the trainer edits JSON content in the textarea
-    this.selectedFile = null;
-    this.validationReport.set(null);
-  }
-
   protected clearFilters(): void {
     this.query = '';
     this.technology = '';
@@ -675,136 +423,25 @@ export class TrainerIncidentsComponent implements OnInit, OnDestroy {
     this.runSearch(0);
   }
 
-  protected openUploadsTab(): void {
-    this.activeTab.set('uploads');
-    this.loadingUploads.set(true);
+  protected openHistoryTab(): void {
+    this.activeTab.set('history');
+    this.loadingHistory.set(true);
     this.incidentApi.getUploadHistory(50).subscribe({
       next: (list) => {
         this.uploads.set(list);
-        this.loadingUploads.set(false);
+        this.loadingHistory.set(false);
       },
       error: (err) => {
-        this.loadingUploads.set(false);
-        this.notifications.error('Failed to load uploads', err?.message ?? 'Try again.');
+        this.loadingHistory.set(false);
+        this.notifications.error('Failed to load history', err?.message ?? 'Try again.');
       },
     });
-  }
-
-  protected async onFileSelected(event: Event): Promise<void> {
-    const el = event.target as HTMLInputElement;
-    const file = el.files?.[0];
-    if (!file) return;
-    this.selectedFile = file;
-    this.uploadFilename = file.name;
-    this.uploadJsonText = await file.text();
-    this.validationReport.set(null);
-    this.uploadError.set(null);
-    this.validateNow();
-  }
-
-  protected validateNow(): void {
-    if (!this.uploadJsonText.trim() || this.validating()) return;
-    this.validating.set(true);
-    this.uploadError.set(null);
-    const req$ = this.selectedFile
-      ? this.incidentApi.validateFile(this.selectedFile)
-      : this.incidentApi.validateJson({
-          filename: this.uploadFilename || 'incident.json',
-          jsonContent: this.uploadJsonText,
-        });
-    req$.pipe(finalize(() => this.validating.set(false))).subscribe({
-      next: (report) => this.validationReport.set(report),
-      error: (err) => {
-        this.validationReport.set(null);
-        const details = Array.isArray(err?.details) ? err.details.join(' ') : '';
-        this.uploadError.set(details || err?.message || 'Validation failed.');
-      },
-    });
-  }
-
-  protected triggerUpload(): void {
-    if (!this.canImport()) return;
-    this.upload$.next();
-  }
-
-  protected closeUpload(): void {
-    this.uploadOpen.set(false);
-    this.selectedFile = null;
-    this.uploadFilename = 'incident.json';
-    this.uploadJsonText = '';
-    this.changeNote = '';
-    this.allowUpdate = false;
-    this.validationReport.set(null);
-    this.uploadError.set(null);
-  }
-
-  protected importFromConfig(): void {
-    if (this.importingConfig()) return;
-    this.importingConfig.set(true);
-    this.incidentApi
-      .importConfiguration(true)
-      .pipe(finalize(() => this.importingConfig.set(false)))
-      .subscribe({
-        next: (summary) => {
-          this.importSummary.set(summary);
-          this.notifications.success(
-            'Configuration imported',
-            `Imported ${summary.successfullyImported} new incident(s).`,
-          );
-          this.runSearch(0);
-        },
-        error: (err) => {
-          this.notifications.error('Import failed', err?.message ?? 'Unable to import configuration.');
-        },
-      });
-  }
-
-  protected syncFromDebugSim(): void {
-    if (this.syncingDebugSim()) return;
-    this.syncingDebugSim.set(true);
-    this.incidentApi
-      .syncDebugSim()
-      .pipe(finalize(() => this.syncingDebugSim.set(false)))
-      .subscribe({
-        next: (summary) => {
-          this.syncSummary.set(summary);
-          this.notifications.success(
-            'DebugSim sync complete',
-            `Imported ${summary.imported}, updated ${summary.updated}, already in sync ${summary.alreadyInSync}.`,
-          );
-          this.runSearch(0);
-        },
-        error: (err) => {
-          this.notifications.error('Sync failed', err?.message ?? 'Unable to sync DebugSim scenarios.');
-        },
-      });
-  }
-
-  protected rebuildSearchIndex(): void {
-    if (this.reindexing()) return;
-    this.reindexing.set(true);
-    this.incidentApi
-      .reindexSearch()
-      .pipe(finalize(() => this.reindexing.set(false)))
-      .subscribe({
-        next: (summary) => {
-          this.reindexSummary.set(summary);
-          this.notifications.success(
-            'Search index rebuilt',
-            `Reindexed ${summary.reindexed} incident(s).`,
-          );
-          this.runSearch(this.response()?.page ?? 0);
-        },
-        error: (err) => {
-          this.notifications.error('Reindex failed', err?.message ?? 'Unable to rebuild search index.');
-        },
-      });
   }
 
   protected publish(id: string): void {
     this.incidentApi.publish(id).subscribe({
       next: () => {
-        this.notifications.success('Incident published', `${id} is now visible to developers.`);
+        this.notifications.success('Incident published', `${id} is now visible to Developers and Learner Mentor.`);
         this.runSearch(this.response()?.page ?? 0);
       },
       error: (err) => this.notifications.error('Publish failed', err?.message ?? 'Transition rejected.'),
@@ -814,7 +451,7 @@ export class TrainerIncidentsComponent implements OnInit, OnDestroy {
   protected unpublish(id: string): void {
     this.incidentApi.unpublish(id).subscribe({
       next: () => {
-        this.notifications.success('Incident unpublished', `${id} removed from developer search.`);
+        this.notifications.success('Incident unpublished', `${id} removed from Developer and Learner retrieval.`);
         this.runSearch(this.response()?.page ?? 0);
       },
       error: (err) => this.notifications.error('Unpublish failed', err?.message ?? 'Transition rejected.'),

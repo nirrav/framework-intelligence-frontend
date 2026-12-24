@@ -220,4 +220,27 @@ describe('LoginComponent & AuthService', () => {
     expect(auth.isAuthenticated()).toBe(false);
     expect(navigateSpy).toHaveBeenCalledWith(['/login'], { queryParams: { reason: 'expired' } });
   });
+
+  it('redirects newly seeded user with mustChangePassword=true to /change-password', () => {
+    const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(LoginComponent);
+    fixture.detectChanges();
+
+    fillAndSubmit(fixture, 'nirrav.sawla', 'superuser');
+    flushLoginSequence('nirrav.sawla', 'superuser', {
+      ...makeProfile('LEARNER', 'nirrav.sawla'),
+      mustChangePassword: true,
+    });
+    httpMock.expectOne(API_CONFIG.endpoints.auth.session).flush({
+      valid: true,
+      username: 'nirrav.sawla',
+      role: 'LEARNER',
+      permissions: ['LEARNER_WORKSPACE'],
+      mustChangePassword: true,
+      maxInactiveIntervalSeconds: 1800,
+    });
+
+    expect(navigateSpy).toHaveBeenCalledWith('/change-password');
+    expect(auth.mustChangePassword()).toBe(true);
+  });
 });

@@ -10,6 +10,7 @@ import {
   developerGuard,
   learnerGuard,
   loginRedirectGuard,
+  mustChangePasswordGuard,
   trainerGuard,
 } from './auth.guards';
 
@@ -25,7 +26,7 @@ async function runGuard(
   return result as boolean | UrlTree;
 }
 
-function makeProfile(role: UserRole): UserProfileResponse {
+function makeProfile(role: UserRole, mustChangePassword = false): UserProfileResponse {
   return {
     id: 'usr-1',
     username: role.toLowerCase(),
@@ -33,6 +34,7 @@ function makeProfile(role: UserRole): UserProfileResponse {
     role,
     permissions: [],
     enabled: true,
+    mustChangePassword,
     authenticated: true,
     createdAt: '2026-12-20T00:00:00Z',
     updatedAt: '2026-12-20T00:00:00Z',
@@ -151,5 +153,16 @@ describe('Auth route guards', () => {
     const result = await promise;
     expect(result instanceof UrlTree).toBe(true);
     expect(router.serializeUrl(result as UrlTree)).toBe('/developer/dashboard');
+  });
+
+  it('redirects users with mustChangePassword=true to /change-password and allows change-password route', async () => {
+    const guardPromise = runGuard(trainerGuard);
+    flushRestore(makeProfile('TRAINER', true));
+    const guardResult = await guardPromise;
+    expect(guardResult instanceof UrlTree).toBe(true);
+    expect(router.serializeUrl(guardResult as UrlTree)).toBe('/change-password');
+
+    const pwPromise = runGuard(mustChangePasswordGuard);
+    expect(await pwPromise).toBe(true);
   });
 });

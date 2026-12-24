@@ -64,7 +64,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
           <div class="card-header">
             <div>
               <h1 class="page-title">{{ inc.title }}</h1>
-              <p class="card-subtitle mono">{{ inc.id }} · v{{ inc.currentVersion }} · {{ inc.sourceFormat }}</p>
+              <p class="card-subtitle mono">{{ inc.id }} · v{{ inc.currentVersion }} · Origin: {{ inc.sourceFormat }} (managed via DebugSim)</p>
             </div>
             <app-status-badge
               [label]="inc.status"
@@ -128,7 +128,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
                 </div>
               } @else {
                 <p class="text-small text-secondary" style="margin: 0">
-                  This incident is available to Developer tools only and cannot be added directly to the Learner DebugSim Lab:
+                  Published incidents are immediately available to both Developer tools and the Learner Guided Mentor (with anti-spoiler protection). To convert this into a formal scored DebugSim exercise, supply the required scenario fields:
                 </p>
                 @if (ls.diagnostics.length > 0) {
                   <ul class="text-small text-muted" style="margin: 8px 0 0; padding-left: 18px">

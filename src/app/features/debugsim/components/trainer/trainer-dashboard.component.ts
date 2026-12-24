@@ -54,6 +54,18 @@ interface PromptTemplate {
           <div>
             <strong>Import complete:</strong>
             {{ imp.scenarioCount }} scenario(s) imported into <strong>{{ imp.detectedTechnology }}</strong>.
+            @if (imp.ingestion; as ing) {
+              <div style="margin-top: 4px; font-size: 12.5px">
+                Central knowledge:
+                @if (ing.registered > 0) { <span>{{ ing.registered }} new incident(s) registered</span> }
+                @if (ing.updated > 0) { <span>{{ ing.registered > 0 ? ' · ' : '' }}{{ ing.updated }} updated</span> }
+                @if (ing.unchanged > 0) { <span>{{ (ing.registered > 0 || ing.updated > 0) ? ' · ' : '' }}{{ ing.unchanged }} unchanged</span> }
+                · Search index: <strong>{{ ing.indexed ? 'Updated' : 'Pending recovery' }}</strong>
+                @if (ing.items[0]?.status; as st) {
+                  · Status: <strong>{{ st }}</strong>
+                }
+              </div>
+            }
           </div>
           <div class="ds-banner-actions">
             @if (imp.scenario || imp.scenarios?.[0]; as sc) {
@@ -61,6 +73,9 @@ interface PromptTemplate {
                 Preview Imported
               </button>
             }
+            <a class="ds-btn ds-btn-secondary ds-btn-sm" routerLink="/trainer/incidents">
+              View in Incident Management
+            </a>
             <a class="ds-btn ds-btn-secondary ds-btn-sm" [routerLink]="['/debugsim/tracks', imp.detectedTechnology]">
               Open Learner Page
             </a>
@@ -2299,10 +2314,11 @@ The JSON must be ready for schema validation and publication.`,
     this.importOpen.set(false);
     this.lastImport.set(res);
     this.selectedCourseId.set(res.course.id);
-    this.notifications.success(
-      'Content imported',
-      `${res.scenarioCount} scenario(s) saved to ${res.detectedTechnology}.`,
-    );
+    const ing = res.ingestion;
+    const detail = ing
+      ? `${res.scenarioCount} scenario(s) saved (${ing.registered} new, ${ing.updated} updated). Search index ${ing.indexed ? 'updated' : 'pending recovery'}.`
+      : `${res.scenarioCount} scenario(s) saved to ${res.detectedTechnology}.`;
+    this.notifications.success('Scenario imported & indexed', detail);
     this.reload();
   }
 

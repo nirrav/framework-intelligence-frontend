@@ -4,6 +4,7 @@ import { Observable, catchError, map, of, switchMap, tap, throwError } from 'rxj
 import { API_CONFIG } from '../config/api.config';
 import { FieApiError } from '../interceptors/api-error.interceptor';
 import {
+  ChangePasswordRequest,
   CsrfResponse,
   LoginRequest,
   LogoutResponse,
@@ -30,6 +31,7 @@ export class AuthService {
   readonly initialized = this.initializedSignal.asReadonly();
   readonly isAuthenticated = computed(() => this.userSignal() !== null);
   readonly role = computed<UserRole | null>(() => this.userSignal()?.role ?? null);
+  readonly mustChangePassword = computed(() => Boolean(this.userSignal()?.mustChangePassword));
 
   ensureCsrfToken(): Observable<CsrfResponse> {
     return this.http.get<CsrfResponse>(API_CONFIG.endpoints.auth.csrf, {
@@ -154,6 +156,35 @@ export class AuthService {
           }
         }),
       );
+  }
+
+  changePassword(
+    currentPassword: string,
+    newPassword: string,
+    confirmPassword: string,
+  ): Observable<UserProfileResponse> {
+    const payload: ChangePasswordRequest = { currentPassword, newPassword, confirmPassword };
+    return this.ensureCsrfToken().pipe(
+      switchMap(() =>
+        this.http.post<UserProfileResponse>(API_CONFIG.endpoints.auth.changePassword, payload, {
+          withCredentials: true,
+        }),
+      ),
+      switchMap((profile) => {
+        const normalizedRole = normalizeUserRole(profile?.role) ?? this.role();
+        const updated: UserProfileResponse = {
+          ...profile,
+          role: normalizedRole as UserRole,
+          mustChangePassword: Boolean(profile.mustChangePassword),
+        };
+        this.userSignal.set(updated);
+        this.initializedSignal.set(true);
+        return this.refreshSessionStatus().pipe(
+          map(() => updated),
+          catchError(() => of(updated)),
+        );
+      }),
+    );
   }
 
   logout(): Observable<LogoutResponse | null> {

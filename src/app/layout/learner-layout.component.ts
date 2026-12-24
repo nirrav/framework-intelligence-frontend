@@ -26,6 +26,7 @@ export class LearnerLayoutComponent {
 
   protected readonly navItems: NavLinkItem[] = [
     { label: 'Dashboard', route: '/learner/dashboard', exact: true },
+    { label: 'Guided Mentor', route: '/learner/mentor' },
     { label: 'DebugSim Lab', route: '/debugsim' },
     { label: 'My Investigations', route: '/learner/investigations', exact: true },
     { label: 'Start Investigation', route: '/learner/start-investigation' },

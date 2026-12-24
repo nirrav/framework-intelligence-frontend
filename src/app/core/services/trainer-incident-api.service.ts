@@ -3,13 +3,8 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_CONFIG } from '../config/api.config';
 import {
-  IncidentImportSummary,
-  IncidentReindexSummary,
   IncidentSearchParams,
-  IncidentSyncSummary,
   IncidentUploadRecord,
-  IncidentUploadResponse,
-  IncidentValidationReport,
   IncidentVersionRecord,
   LearnerCompatibilityResponse,
   MetadataUpdateRequest,
@@ -44,56 +39,6 @@ export class TrainerIncidentApiService {
     if (typeof filters?.page === 'number') params = params.set('page', filters.page);
     if (typeof filters?.size === 'number') params = params.set('size', filters.size);
     return this.http.get<SearchResponse>(this.endpoints.base, { params });
-  }
-
-  validateJson(payload: {
-    filename: string;
-    jsonContent: string;
-  }): Observable<IncidentValidationReport> {
-    return this.http.post<IncidentValidationReport>(this.endpoints.validate, payload);
-  }
-
-  validateFile(file: File): Observable<IncidentValidationReport> {
-    const formData = new FormData();
-    formData.append('file', file);
-    return this.http.post<IncidentValidationReport>(this.endpoints.validate, formData);
-  }
-
-  uploadJson(payload: {
-    filename: string;
-    jsonContent: string;
-    allowUpdate?: boolean;
-    changeNote?: string;
-  }): Observable<IncidentUploadResponse> {
-    return this.http.post<IncidentUploadResponse>(this.endpoints.upload, payload);
-  }
-
-  uploadFile(
-    file: File,
-    options?: { allowUpdate?: boolean; changeNote?: string },
-  ): Observable<IncidentUploadResponse> {
-    const formData = new FormData();
-    formData.append('file', file);
-    if (options?.allowUpdate) {
-      formData.append('allowUpdate', 'true');
-    }
-    if (options?.changeNote && options.changeNote.trim()) {
-      formData.append('changeNote', options.changeNote.trim());
-    }
-    return this.http.post<IncidentUploadResponse>(this.endpoints.upload, formData);
-  }
-
-  importConfiguration(publish = true): Observable<IncidentImportSummary> {
-    const params = new HttpParams().set('publish', String(publish));
-    return this.http.post<IncidentImportSummary>(this.endpoints.importConfiguration, {}, { params });
-  }
-
-  syncDebugSim(): Observable<IncidentSyncSummary> {
-    return this.http.post<IncidentSyncSummary>(`${this.endpoints.base}/sync-debugsim`, {});
-  }
-
-  reindexSearch(): Observable<IncidentReindexSummary> {
-    return this.http.post<IncidentReindexSummary>(`${this.endpoints.base}/reindex`, {});
   }
 
   getLearnerStatus(incidentId: string): Observable<LearnerCompatibilityResponse> {

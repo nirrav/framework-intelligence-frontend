@@ -51,6 +51,10 @@ export class LoginComponent implements OnInit {
     this.auth.login(identifier.trim(), password).subscribe({
       next: (profile) => {
         this.submitting.set(false);
+        if (profile.mustChangePassword) {
+          void this.router.navigateByUrl('/change-password');
+          return;
+        }
         const target = this.auth.homeRouteForRole(profile.role);
         if (!target) {
           this.errorMessage.set(

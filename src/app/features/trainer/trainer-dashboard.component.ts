@@ -149,11 +149,11 @@ import { BadgeTone, StatusBadgeComponent } from '../../shared/components/status-
           } @else if (recentUploads().length === 0) {
             <app-empty-state
               icon="⇅"
-              title="No uploads recorded"
-              message="JSON validation, uploads, and configuration imports will appear here."
+              title="No ingestion activity yet"
+              message="Scenarios imported or updated in DebugSim automatically populate the centralized incident knowledge base here."
             >
-              <a class="btn btn-secondary" routerLink="/trainer/incidents">
-                Upload Incident JSON
+              <a class="btn btn-secondary" routerLink="/debugsim/trainer">
+                Manage DebugSim Scenarios
               </a>
             </app-empty-state>
           } @else {

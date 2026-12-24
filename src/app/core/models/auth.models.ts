@@ -58,9 +58,11 @@ export interface UserProfileResponse {
   id: string;
   username: string;
   email: string;
+  displayName?: string | null;
   role: UserRole;
   permissions: string[];
   enabled: boolean;
+  mustChangePassword?: boolean;
   authenticated?: boolean;
   sessionExpiresAt?: string | null;
   createdAt: string;
@@ -72,6 +74,7 @@ export interface SessionStatusResponse {
   username: string;
   role: UserRole;
   permissions: string[];
+  mustChangePassword?: boolean;
   expiresAt?: string | null;
   maxInactiveIntervalSeconds: number;
 }
@@ -88,4 +91,10 @@ export interface LoginRequest {
 
 export interface LogoutResponse {
   loggedOut: boolean;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
 }

@@ -7,6 +7,7 @@ export const API_CONFIG = {
       logout: '/api/v1/auth/logout',
       me: '/api/v1/auth/me',
       session: '/api/v1/auth/session',
+      changePassword: '/api/v1/auth/change-password',
     },
     investigations: '/api/v1/investigations',
     developer: {
@@ -19,10 +20,19 @@ export const API_CONFIG = {
     },
     trainerIncidents: {
       base: '/api/v1/trainer/incidents',
-      validate: '/api/v1/trainer/incidents/validate',
-      upload: '/api/v1/trainer/incidents/upload',
-      importConfiguration: '/api/v1/trainer/incidents/import-configuration',
       uploads: '/api/v1/trainer/incidents/uploads',
+    },
+    trainerUsers: {
+      base: '/api/v1/trainer/users',
+      bulk: '/api/v1/trainer/users/bulk',
+      bulkValidate: '/api/v1/trainer/users/bulk/validate',
+    },
+    learner: {
+      base: '/api/v1/learner',
+      incidents: '/api/v1/learner/incidents',
+      incidentsSearch: '/api/v1/learner/incidents/search',
+      mentorAsk: '/api/v1/learner/mentor/ask',
+      conversations: '/api/v1/learner/conversations',
     },
   },
   defaultInferenceLimits: {

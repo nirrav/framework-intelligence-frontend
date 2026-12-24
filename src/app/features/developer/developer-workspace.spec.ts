@@ -95,10 +95,10 @@ describe('Role normalization, Developer Workspace & Trainer Incident APIs', () =
   });
 
   it('calls real Trainer Incident Management endpoints', () => {
-    trainerIncidentApi.validateJson({ filename: 'inc.json', jsonContent: '{}' }).subscribe();
-    const valReq = httpMock.expectOne(API_CONFIG.endpoints.trainerIncidents.validate);
-    expect(valReq.request.method).toBe('POST');
-    valReq.flush({ valid: true, errors: [], warnings: [] });
+    trainerIncidentApi.listIncidents({ page: 0, size: 20 }).subscribe();
+    const listReq = httpMock.expectOne(`${API_CONFIG.endpoints.trainerIncidents.base}?page=0&size=20`);
+    expect(listReq.request.method).toBe('GET');
+    listReq.flush({ query: '', searchEngine: 'SQLITE_FTS5_HYBRID', page: 0, size: 20, totalHits: 0, expandedConcepts: [], results: [] });
 
     trainerIncidentApi.publish('inc-1').subscribe();
     const pubReq = httpMock.expectOne(`${API_CONFIG.endpoints.trainerIncidents.base}/inc-1/publish`);

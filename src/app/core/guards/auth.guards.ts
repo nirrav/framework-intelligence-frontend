@@ -13,6 +13,9 @@ function createRoleGuard(allowedRoles: readonly UserRole[]): CanActivateFn {
         if (!user) {
           return router.createUrlTree(['/login']);
         }
+        if (user.mustChangePassword) {
+          return router.createUrlTree(['/change-password']);
+        }
         const role = normalizeUserRole(user.role);
         if (!role) {
           return router.createUrlTree(['/login']);
@@ -31,7 +34,33 @@ export const authGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
   return auth.restoreSession().pipe(
-    map((user) => (user && normalizeUserRole(user.role) ? true : router.createUrlTree(['/login']))),
+    map((user) => {
+      if (!user || !normalizeUserRole(user.role)) {
+        return router.createUrlTree(['/login']);
+      }
+      if (user.mustChangePassword) {
+        return router.createUrlTree(['/change-password']);
+      }
+      return true;
+    }),
+  );
+};
+
+export const mustChangePasswordGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  return auth.restoreSession().pipe(
+    map((user) => {
+      if (!user) {
+        return router.createUrlTree(['/login']);
+      }
+      if (user.mustChangePassword) {
+        return true;
+      }
+      const role = normalizeUserRole(user.role);
+      const target = auth.homeRouteForRole(role);
+      return target ? router.createUrlTree([target]) : router.createUrlTree(['/login']);
+    }),
   );
 };
 
@@ -50,6 +79,9 @@ export const loginRedirectGuard: CanActivateFn = () => {
     map((user) => {
       if (!user) {
         return true;
+      }
+      if (user.mustChangePassword) {
+        return router.createUrlTree(['/change-password']);
       }
       const role = normalizeUserRole(user.role);
       const target = auth.homeRouteForRole(role);

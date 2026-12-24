@@ -13,7 +13,7 @@ It provides three isolated, guard-enforced role workspaces backed by the local S
 1. **Trainer Workspace** (`/trainer/**`, `trainerGuard`)
    - Centralized incident platform overview dashboard, JSON incident validation/upload, idempotent configuration import, lifecycle management (`DRAFT` / `PUBLISHED` / `UNPUBLISHED` / `ARCHIVED`), version history, metadata editing, upload audit history, original JSON export, and DebugSim content management (`/debugsim/trainer`).
 2. **Learner Workspace** (`/learner/**` and `/debugsim/**`, `learnerGuard` / `debugSimAccessGuard`)
-   - Learner dashboard, **DebugSim Lab** guided debugging platform (tracks, scenarios, briefings, workspace, hint-based AI mentor, submissions, scoring, reports), and retained investigation context views (`/api/v1/investigations/**`).
+   - Learner dashboard, **Guided Learning Mentor** (`/learner/mentor`, powered by the shared centralized published incident repository through anti-spoiler backend projections — progressive hints, concepts, symptoms, spoiler guard, and zero upload/answer leakage), **DebugSim Lab** guided debugging platform (tracks, scenarios, briefings, workspace, hint-based AI mentor, submissions, scoring, reports), and retained investigation context views (`/api/v1/investigations/**`).
 3. **Developer Workspace** (`/developer/**`, `developerGuard`)
    - Developer overview dashboard, deterministic **Developer Mentor**, **Incident Explorer** (published cross-incident search — distinct from the retired Knowledge Explorer), **Conversation History**, incident detail views with related incidents, and account/profile status.
 
@@ -309,15 +309,12 @@ Implemented in `DeveloperConversationsComponent` and the sidebar inside `Develop
 
 Implemented in `TrainerIncidentsComponent` and `TrainerIncidentDetailComponent` using `TrainerIncidentApiService` (`src/app/core/services/trainer-incident-api.service.ts`):
 
-- List/search all statuses: `GET /api/v1/trainer/incidents` (defaults to `sortBy=updated` when browsing so newly uploaded or updated incidents appear at the top of page 1)
-- Validate JSON / multipart file: `POST /api/v1/trainer/incidents/validate` (editing the JSON textarea clears any stale `selectedFile` reference so edits are validated and uploaded accurately)
-- Upload JSON / multipart file (supports `allowUpdate`, `changeNote`): `POST /api/v1/trainer/incidents/upload` (persists in SQLite as `DRAFT` with explicit status confirmation)
-- Import from Configuration (preserved): `POST /api/v1/trainer/incidents/import-configuration?publish=true`
-- Sync DebugSim Scenarios: `POST /api/v1/trainer/incidents/sync-debugsim`
-- Rebuild Search Index: `POST /api/v1/trainer/incidents/reindex`
-- Upload audit history: `GET /api/v1/trainer/incidents/uploads?limit=50`
+Incidents are **automatically populated from trainer-created DebugSim scenarios** (single import, bulk CoursePackage import, track starter creation, edits, status changes, duplicates, deletes, and undo). The four obsolete manual buttons (`Sync DebugSim`, `Rebuild Index`, `Import from Configuration`, `Upload Incident JSON`) and the upload modal have been removed from the UI, and the page links directly to DebugSim Content Manager (`/debugsim/trainer`).
+
+- List/search all statuses: `GET /api/v1/trainer/incidents` (defaults to `sortBy=updated`)
+- Ingestion audit history: `GET /api/v1/trainer/incidents/uploads?limit=50`
 - Detail view & metadata update: `GET / PUT /api/v1/trainer/incidents/{id}`
-- Learner DebugSim Lab compatibility & explicit promotion: `GET /{id}/learner-status`, `POST /{id}/publish-to-debugsim` (only enabled for `PUBLISHED`, schema-compatible `DEBUGSIM_SCENARIO` incidents; protected by `AntiSpoilerMapper`)
+- Learner DebugSim Lab compatibility & explicit promotion: `GET /{id}/learner-status`, `POST /{id}/publish-to-debugsim`
 - Lifecycle transitions: `POST /{id}/publish`, `POST /{id}/unpublish`, `POST /{id}/archive`
 - Version history: `GET /api/v1/trainer/incidents/{id}/versions`
 - Export original JSON: `GET /api/v1/trainer/incidents/{id}/export` (`responseType: 'text'`, triggers client blob download)
@@ -333,7 +330,8 @@ Centralized endpoints in `src/app/core/config/api.config.ts` (plus DebugSim serv
 | --- | --- | --- |
 | Auth | `AuthService` | `GET /api/v1/auth/csrf`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `GET /api/v1/auth/session` |
 | Developer | `DeveloperApiService` | `GET /api/v1/developer/dashboard`, `POST /api/v1/developer/mentor/ask`, `GET/POST /api/v1/developer/conversations`, `GET/PATCH/DELETE /api/v1/developer/conversations/{id}`, `GET /api/v1/developer/conversations/{id}/messages`, `GET /api/v1/developer/incidents`, `GET /api/v1/developer/incidents/search`, `GET /api/v1/developer/incidents/{id}`, `GET /api/v1/developer/incidents/{id}/related` |
-| Trainer Incidents | `TrainerIncidentApiService` | `GET /api/v1/trainer/incidents`, `POST /validate`, `POST /upload`, `POST /import-configuration`, `GET /uploads`, `GET/PUT/DELETE /{id}`, `POST /{id}/publish\|unpublish\|archive`, `GET /{id}/versions`, `GET /{id}/export` |
+| Learner Shared Knowledge | `LearnerKnowledgeApiService` | `GET /api/v1/learner/incidents`, `GET /api/v1/learner/incidents/search`, `GET /api/v1/learner/incidents/{id}?hintLevel=`, `POST /api/v1/learner/incidents/{id}/hint`, `POST /api/v1/learner/mentor/ask`, `GET/POST /api/v1/learner/conversations`, `GET/DELETE /api/v1/learner/conversations/{id}` |
+| Trainer Incidents | `TrainerIncidentApiService` | `GET /api/v1/trainer/incidents`, `GET /uploads`, `GET/PUT/DELETE /{id}`, `GET /{id}/learner-status`, `POST /{id}/publish-to-debugsim`, `POST /{id}/publish\|unpublish\|archive`, `GET /{id}/versions`, `GET /{id}/export` |
 | DebugSim Trainer | `DebugSimTrainerApiService` | `GET /api/v1/trainer/courses`, `POST /tracks`, `DELETE /tracks/{id}`, `POST /import`, `POST /import/validate`, `POST /import/{id}/undo`, `GET /templates/{tech}`, scenario CRUD/status/duplicate/export, course export/reset, preview session |
 | DebugSim Learner | `DebugSimApiService` | `GET /api/v1/tracks`, `GET /scenarios`, `GET /scenarios/{id}/briefing`, `GET/PUT /preferences`, `GET /sessions`, `DELETE /sessions/reset-all`, session `start`/`restart`/`heartbeat`/`workspace`/`files`/`logs`/`evidence`/`timeline`/`hypotheses`/`observations`/`simulations`/`mentor`/`submission-options`/`submit`/`report` |
 | Retained Investigations | `InvestigationService`, `FactService`, `InferenceService`, `ExplanationService` | `GET/POST/PUT/DELETE /api/v1/investigations/**`, facts, inference executions, explanations |
@@ -386,6 +384,7 @@ Unit and integration tests run with **Vitest** and **jsdom** via `npm test -- --
 | `src/app/features/auth/login.component.spec.ts` | Credential-only login, role redirects, missing/unsupported role handling, logout, 401 expiry redirect |
 | `src/app/features/developer/developer-workspace.spec.ts` | Role normalization, Developer APIs, Trainer Incident APIs, Developer layout navigation & absence of retired features |
 | `src/app/features/debugsim/debugsim.spec.ts` | DebugSim learner and trainer components/services |
+| `src/app/features/learner/learner-mentor.component.spec.ts` | Learner Guided Mentor rendering of shared published incidents and anti-spoiler presentation |
 | `src/app/layout/learner-layout.component.spec.ts` | Learner navigation boundaries & absence of retired trainer features |
 | `src/app/layout/trainer-layout.component.spec.ts` | Trainer navigation & absence of Knowledge Bases, XML Batch Imports, and Knowledge Explorer |
 

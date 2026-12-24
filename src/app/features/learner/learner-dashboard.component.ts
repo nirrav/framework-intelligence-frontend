@@ -22,6 +22,9 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
             </p>
           </div>
           <div class="header-actions">
+            <a class="btn btn-secondary btn-lg" routerLink="/learner/mentor">
+              Ask Guided Mentor
+            </a>
             <a class="btn btn-secondary btn-lg" routerLink="/learner/start-investigation">
               Start Investigation
             </a>

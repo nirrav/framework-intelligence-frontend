@@ -4,6 +4,7 @@ import {
   developerGuard,
   learnerGuard,
   loginRedirectGuard,
+  mustChangePasswordGuard,
   trainerGuard,
 } from './core/guards/auth.guards';
 
@@ -14,6 +15,12 @@ export const routes: Routes = [
     canActivate: [loginRedirectGuard],
     loadComponent: () =>
       import('./features/auth/login.component').then((m) => m.LoginComponent),
+  },
+  {
+    path: 'change-password',
+    canActivate: [mustChangePasswordGuard],
+    loadComponent: () =>
+      import('./features/auth/change-password.component').then((m) => m.ChangePasswordComponent),
   },
   {
     path: 'trainer',
@@ -44,6 +51,13 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'users',
+        loadComponent: () =>
+          import('./features/trainer/trainer-users.component').then(
+            (m) => m.TrainerUsersComponent,
+          ),
+      },
+      {
         path: 'settings',
         loadComponent: () =>
           import('./features/settings/settings.component').then((m) => m.SettingsComponent),
@@ -62,6 +76,13 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/learner/learner-dashboard.component').then(
             (m) => m.LearnerDashboardComponent,
+          ),
+      },
+      {
+        path: 'mentor',
+        loadComponent: () =>
+          import('./features/learner/learner-mentor.component').then(
+            (m) => m.LearnerMentorComponent,
           ),
       },
       {

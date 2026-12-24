@@ -57,6 +57,7 @@ describe('TrainerLayoutComponent navigation and retired feature removal', () => 
     expect(text).toContain('Dashboard');
     expect(text).toContain('Incidents');
     expect(text).toContain('DebugSim Manager');
+    expect(text).toContain('User Management');
     expect(text).toContain('Account');
 
     expect(text).not.toContain('Knowledge Bases');

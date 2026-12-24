@@ -62,12 +62,24 @@ export const apiErrorInterceptor: HttpInterceptorFn = (req, next) => {
         req.url.startsWith(API_CONFIG.endpoints.auth.login) ||
         req.url.startsWith(API_CONFIG.endpoints.auth.me) ||
         req.url.startsWith(API_CONFIG.endpoints.auth.session) ||
-        req.url.startsWith(API_CONFIG.endpoints.auth.logout);
+        req.url.startsWith(API_CONFIG.endpoints.auth.logout) ||
+        req.url.startsWith(API_CONFIG.endpoints.auth.changePassword);
 
       if (error.status === 401 && !isAuthCheckEndpoint) {
         const auth = injector.get(AuthService);
         auth.handleSessionExpired();
         void router.navigate(['/login'], { queryParams: { reason: 'expired' } });
+      }
+
+      const rawBody = error.error;
+      if (
+        error.status === 403 &&
+        rawBody &&
+        typeof rawBody === 'object' &&
+        'code' in rawBody &&
+        (rawBody as { code?: unknown }).code === 'PASSWORD_CHANGE_REQUIRED'
+      ) {
+        void router.navigateByUrl('/change-password');
       }
 
       const body = error.error;

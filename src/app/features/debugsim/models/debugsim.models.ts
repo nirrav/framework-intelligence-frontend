@@ -460,6 +460,27 @@ export interface ValidationResult {
   previewSummary?: ValidationPreviewSummary | null;
 }
 
+export interface DebugSimIngestionItem {
+  incidentId: string;
+  outcome: string;
+  status: string;
+  version: number;
+  indexed: boolean;
+  fts5Enabled: boolean;
+  searchEngine: string;
+}
+
+export interface DebugSimIngestionSummary {
+  totalScenarios: number;
+  registered: number;
+  updated: number;
+  unchanged: number;
+  indexed: boolean;
+  fts5Enabled: boolean;
+  searchEngine: string;
+  items: DebugSimIngestionItem[];
+}
+
 export interface ImportResult {
   importId: number;
   kind: 'single' | 'course';
@@ -468,6 +489,7 @@ export interface ImportResult {
   scenario?: ScenarioRecord;
   scenarios?: ScenarioRecord[];
   scenarioCount: number;
+  ingestion?: DebugSimIngestionSummary;
 }
 
 export interface CreateTrackResponse {
