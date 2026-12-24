@@ -1,5 +1,7 @@
 import { Routes } from '@angular/router';
 import {
+  debugSimAccessGuard,
+  developerGuard,
   learnerGuard,
   loginRedirectGuard,
   trainerGuard,
@@ -28,29 +30,17 @@ export const routes: Routes = [
           ),
       },
       {
-        path: 'knowledge-bases',
+        path: 'incidents',
         loadComponent: () =>
-          import('./features/trainer/trainer-knowledge-bases.component').then(
-            (m) => m.TrainerKnowledgeBasesComponent,
+          import('./features/trainer/trainer-incidents.component').then(
+            (m) => m.TrainerIncidentsComponent,
           ),
       },
       {
-        path: 'batch-imports',
+        path: 'incidents/:id',
         loadComponent: () =>
-          import('./features/trainer/trainer-batch-history.component').then(
-            (m) => m.TrainerBatchHistoryComponent,
-          ),
-      },
-      {
-        path: 'add-knowledge',
-        redirectTo: 'knowledge-bases',
-        pathMatch: 'full',
-      },
-      {
-        path: 'knowledge-explorer',
-        loadComponent: () =>
-          import('./features/knowledge-explorer/knowledge-explorer.component').then(
-            (m) => m.KnowledgeExplorerComponent,
+          import('./features/trainer/trainer-incident-detail.component').then(
+            (m) => m.TrainerIncidentDetailComponent,
           ),
       },
       {
@@ -102,11 +92,63 @@ export const routes: Routes = [
       },
     ],
   },
+  {
+    path: 'developer',
+    canActivate: [developerGuard],
+    loadComponent: () =>
+      import('./layout/developer-layout.component').then((m) => m.DeveloperLayoutComponent),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      {
+        path: 'dashboard',
+        loadComponent: () =>
+          import('./features/developer/developer-dashboard.component').then(
+            (m) => m.DeveloperDashboardComponent,
+          ),
+      },
+      {
+        path: 'mentor',
+        loadComponent: () =>
+          import('./features/developer/developer-mentor.component').then(
+            (m) => m.DeveloperMentorComponent,
+          ),
+      },
+      {
+        path: 'conversations',
+        loadComponent: () =>
+          import('./features/developer/developer-conversations.component').then(
+            (m) => m.DeveloperConversationsComponent,
+          ),
+      },
+      {
+        path: 'incidents',
+        loadComponent: () =>
+          import('./features/developer/incident-explorer.component').then(
+            (m) => m.IncidentExplorerComponent,
+          ),
+      },
+      {
+        path: 'incidents/:id',
+        loadComponent: () =>
+          import('./features/developer/developer-incident-detail.component').then(
+            (m) => m.DeveloperIncidentDetailComponent,
+          ),
+      },
+      {
+        path: 'settings',
+        loadComponent: () =>
+          import('./features/settings/settings.component').then((m) => m.SettingsComponent),
+      },
+    ],
+  },
+  {
+    path: 'debugsim',
+    canActivate: [debugSimAccessGuard],
+    loadChildren: () =>
+      import('./features/debugsim/debugsim.routes').then((m) => m.DEBUGSIM_ROUTES),
+  },
   // Legacy path redirects safely through guards
   { path: 'dashboard', redirectTo: 'trainer/dashboard' },
-  { path: 'knowledge-bases', redirectTo: 'trainer/knowledge-bases' },
-  { path: 'knowledge-configurator', redirectTo: 'trainer/add-knowledge' },
-  { path: 'knowledge-explorer', redirectTo: 'trainer/knowledge-explorer' },
   { path: 'investigations', redirectTo: 'learner/investigations' },
   { path: 'investigations/new', redirectTo: 'learner/start-investigation' },
   { path: 'investigations/:id', redirectTo: 'learner/investigations/:id' },

@@ -124,7 +124,7 @@ describe('LoginComponent & AuthService', () => {
     expect(navigateSpy).toHaveBeenCalledWith('/learner/dashboard');
   });
 
-  it('navigates DEVELOPER to /learner/dashboard', () => {
+  it('navigates DEVELOPER to /developer/dashboard (never /learner/dashboard)', () => {
     const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     const fixture = TestBed.createComponent(LoginComponent);
     fixture.detectChanges();
@@ -136,12 +136,13 @@ describe('LoginComponent & AuthService', () => {
       valid: true,
       username: 'dev',
       role: 'DEVELOPER',
-      permissions: ['KB_READ', 'INVESTIGATION_ACCESS', 'LEARNER_WORKSPACE'],
+      permissions: ['KB_READ', 'INVESTIGATION_ACCESS', 'DEVELOPER_WORKSPACE'],
       expiresAt: '2026-12-21T02:00:00Z',
       maxInactiveIntervalSeconds: 1800,
     });
 
-    expect(navigateSpy).toHaveBeenCalledWith('/learner/dashboard');
+    expect(navigateSpy).toHaveBeenCalledWith('/developer/dashboard');
+    expect(auth.role()).toBe('DEVELOPER');
   });
 
   it('treats missing role as an error, logs out, and does not redirect', () => {
@@ -203,13 +204,13 @@ describe('LoginComponent & AuthService', () => {
     // Simulate 401 on protected endpoint via interceptor
     const http = TestBed.inject(HttpClient);
     let errored = false;
-    http.get(API_CONFIG.endpoints.knowledgeBases).subscribe({
+    http.get(API_CONFIG.endpoints.developer.dashboard).subscribe({
       error: () => {
         errored = true;
       },
     });
     httpMock
-      .expectOne(API_CONFIG.endpoints.knowledgeBases)
+      .expectOne(API_CONFIG.endpoints.developer.dashboard)
       .flush(
         { status: 401, code: 'UNAUTHENTICATED', message: 'Expired', details: [] },
         { status: 401, statusText: 'Unauthorized' },

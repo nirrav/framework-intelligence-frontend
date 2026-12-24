@@ -9,18 +9,15 @@ import {
   InferenceExecutionResult,
   Investigation,
   InvestigationFact,
-  KnowledgeBaseDefinition,
 } from '../../core/models/api.models';
 import { ExplanationService } from '../../core/services/explanation.service';
 import { FactService } from '../../core/services/fact.service';
 import { InferenceService } from '../../core/services/inference.service';
 import { InvestigationService } from '../../core/services/investigation.service';
-import { KnowledgeBaseService } from '../../core/services/knowledge-base.service';
 import { NotificationService } from '../../core/services/notification.service';
 import {
   buildFriendlyConclusionText,
   formatFactValue,
-  getOperatorCode,
   humanizeEnum,
 } from '../../core/utils/format.util';
 import { DerivationNodeComponent } from '../../shared/components/derivation-node.component';
@@ -62,13 +59,6 @@ import { BadgeTone, StatusBadgeComponent } from '../../shared/components/status-
             </button>
           }
         </div>
-
-        @if (knowledgeBase() && !knowledgeBase()?.provenance?.verified) {
-          <div class="alert alert-warning">
-            Results use unverified knowledge ({{ inv.knowledgeBaseId }} v{{ inv.knowledgeBaseVersion }}).
-            Confirm findings before making configuration changes.
-          </div>
-        }
 
         @if (!execution() && !running()) {
           <div class="card">
@@ -256,7 +246,6 @@ export class LearnerResultsComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly investigationService = inject(InvestigationService);
   private readonly factService = inject(FactService);
-  private readonly kbService = inject(KnowledgeBaseService);
   private readonly inferenceService = inject(InferenceService);
   private readonly explanationService = inject(ExplanationService);
   private readonly notifications = inject(NotificationService);
@@ -268,7 +257,6 @@ export class LearnerResultsComponent implements OnInit {
 
   protected readonly investigation = signal<Investigation | null>(null);
   protected readonly facts = signal<InvestigationFact[]>([]);
-  protected readonly knowledgeBase = signal<KnowledgeBaseDefinition | null>(null);
   protected readonly execution = signal<InferenceExecutionResult | null>(null);
   protected readonly explanation = signal<ExplanationResult | null>(null);
   protected readonly detailLevel = signal<ExplanationDetailLevel>('STANDARD');
@@ -289,7 +277,6 @@ export class LearnerResultsComponent implements OnInit {
   });
 
   protected readonly formatFactValue = formatFactValue;
-  protected readonly getOperatorCode = getOperatorCode;
   protected readonly humanizeEnum = humanizeEnum;
 
   ngOnInit(): void {
@@ -303,12 +290,6 @@ export class LearnerResultsComponent implements OnInit {
       next: ({ investigation, facts }) => {
         this.investigation.set(investigation);
         this.facts.set(facts);
-        this.kbService
-          .getVersion(investigation.knowledgeBaseId, investigation.knowledgeBaseVersion)
-          .subscribe({
-            next: (rec) => this.knowledgeBase.set(rec.knowledgeBase),
-            error: () => {},
-          });
 
         const refs = this.inferenceService.getRecentExecutionRefs(id);
         if (refs.length > 0) {

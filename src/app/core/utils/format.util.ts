@@ -1,9 +1,6 @@
 import {
-  KnowledgeBaseDefinition,
-  KnowledgeValidationIssueDetail,
   RelationshipTypeValue,
   RuleOperatorValue,
-  SuggestedFactField,
 } from '../models/api.models';
 
 export function getOperatorCode(operator: RuleOperatorValue | null | undefined): string {
@@ -114,128 +111,6 @@ export function humanizeEnum(raw: string | null | undefined): string {
 }
 
 /**
- * Dynamically extracts input fact fields referenced by rules in any KnowledgeBaseDefinition.
- * Derived facts produced by rules in the same KB are excluded from the suggested user inputs
- * so employees are only prompted for observable facts.
- */
-export function extractSuggestedFactFields(kb: KnowledgeBaseDefinition | null): SuggestedFactField[] {
-  if (!kb || !kb.rules?.length) {
-    return [];
-  }
-
-  const derivedFactNames = new Set<string>();
-  for (const rule of kb.rules) {
-    if (rule.conclusion?.derivedFactName) {
-      derivedFactNames.add(rule.conclusion.derivedFactName);
-    } else if (rule.conclusion?.code) {
-      derivedFactNames.add(rule.conclusion.code);
-    }
-  }
-
-  const fieldMap = new Map<
-    string,
-    {
-      hasBoolean: boolean;
-      hasNumber: boolean;
-      hasString: boolean;
-      suggestedValues: Set<unknown>;
-      usedByRules: Map<string, string>;
-      descriptions: string[];
-    }
-  >();
-
-  for (const rule of kb.rules) {
-    if (!rule.enabled) {
-      continue;
-    }
-    const ruleLabel = rule.name || rule.id;
-    for (const condition of rule.conditions ?? []) {
-      if (derivedFactNames.has(condition.field)) {
-        continue;
-      }
-      let entry = fieldMap.get(condition.field);
-      if (!entry) {
-        entry = {
-          hasBoolean: false,
-          hasNumber: false,
-          hasString: false,
-          suggestedValues: new Set<unknown>(),
-          usedByRules: new Map<string, string>(),
-          descriptions: [],
-        };
-        fieldMap.set(condition.field, entry);
-      }
-      entry.usedByRules.set(rule.id, ruleLabel);
-      if (condition.description) {
-        entry.descriptions.push(condition.description);
-      }
-      const val = condition.expectedValue;
-      if (typeof val === 'boolean') {
-        entry.hasBoolean = true;
-        entry.suggestedValues.add(true);
-        entry.suggestedValues.add(false);
-      } else if (typeof val === 'number') {
-        entry.hasNumber = true;
-        entry.suggestedValues.add(val);
-      } else if (typeof val === 'string' && val.length > 0) {
-        entry.hasString = true;
-        entry.suggestedValues.add(val);
-      }
-    }
-  }
-
-  return Array.from(fieldMap.entries()).map(([name, info]) => {
-    let inferredType: SuggestedFactField['inferredType'] = 'any';
-    if (info.hasBoolean && !info.hasString && !info.hasNumber) {
-      inferredType = 'boolean';
-    } else if (info.hasNumber && !info.hasString && !info.hasBoolean) {
-      inferredType = 'number';
-    } else if (info.hasString && !info.hasBoolean) {
-      inferredType = 'string';
-    }
-
-    const usedByRules = Array.from(info.usedByRules.entries()).map(([id, ruleName]) => ({
-      id,
-      name: ruleName,
-    }));
-
-    return {
-      name,
-      label: humanizeIdentifier(name),
-      inferredType,
-      suggestedValues: Array.from(info.suggestedValues),
-      usedByRules,
-      description:
-        info.descriptions[0] ??
-        `Referenced by ${usedByRules.length} active diagnostic ${usedByRules.length === 1 ? 'rule' : 'rules'}.`,
-    };
-  });
-}
-
-export function extractIssueDetails(details: unknown[] | undefined): KnowledgeValidationIssueDetail[] {
-  if (!Array.isArray(details)) {
-    return [];
-  }
-  return details.map((item) => {
-    if (item && typeof item === 'object') {
-      const obj = item as Record<string, unknown>;
-      return {
-        code: typeof obj['code'] === 'string' ? obj['code'] : undefined,
-        severity: typeof obj['severity'] === 'string' ? obj['severity'] : undefined,
-        targetType: typeof obj['targetType'] === 'string' ? obj['targetType'] : undefined,
-        targetId: typeof obj['targetId'] === 'string' ? obj['targetId'] : null,
-        field: typeof obj['field'] === 'string' ? obj['field'] : undefined,
-        fieldPath: typeof obj['fieldPath'] === 'string' ? obj['fieldPath'] : undefined,
-        line: typeof obj['line'] === 'number' ? obj['line'] : null,
-        column: typeof obj['column'] === 'number' ? obj['column'] : null,
-        message: typeof obj['message'] === 'string' ? obj['message'] : JSON.stringify(item),
-      };
-    }
-    return { message: String(item) };
-  });
-}
-
-/**
  * Computes a plain-language conclusion explanation using backend message, rule explanation,
  * and observed facts where available, keeping the original conclusion code available separately.
  */
@@ -321,7 +196,7 @@ export function describeApiError(error: unknown, fallback = 'An unexpected error
       return 'You do not have permission to perform this action.';
     }
     if (apiErr.status === 409) {
-      return apiErr.message || 'This action conflicts with the current state of the batch or knowledge base.';
+      return apiErr.message || 'This action conflicts with the current resource state.';
     }
     if (apiErr.message && apiErr.message.trim().length > 0) {
       return apiErr.message;
@@ -331,20 +206,4 @@ export function describeApiError(error: unknown, fallback = 'An unexpected error
     return error.message;
   }
   return fallback;
-}
-
-export function isXmlFile(file: File): boolean {
-  const lower = file.name.toLowerCase();
-  if (!lower.endsWith('.xml')) {
-    return false;
-  }
-  if (
-    file.type &&
-    file.type !== 'text/xml' &&
-    file.type !== 'application/xml' &&
-    file.type !== 'application/xhtml+xml'
-  ) {
-    return false;
-  }
-  return true;
 }

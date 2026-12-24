@@ -1,37 +1,33 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
-import { KnowledgeBaseSummary } from '../../core/models/api.models';
-import { ImportBatch } from '../../core/models/xml-knowledge.models';
-import { KnowledgeBaseService } from '../../core/services/knowledge-base.service';
-import { XmlKnowledgeBatchService } from '../../core/services/xml-knowledge-batch.service';
+import {
+  IncidentStatus,
+  IncidentUploadRecord,
+  SearchResultItem,
+} from '../../core/models/incident-platform.models';
+import { TrainerIncidentApiService } from '../../core/services/trainer-incident-api.service';
 import { describeApiError, formatDateTime } from '../../core/utils/format.util';
-import { BatchStatusBadgeComponent } from '../../shared/components/batch-status-badge.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { LoadingStateComponent } from '../../shared/components/loading-state.component';
-import { StatusBadgeComponent } from '../../shared/components/status-badge.component';
+import { BadgeTone, StatusBadgeComponent } from '../../shared/components/status-badge.component';
 
 @Component({
   selector: 'app-trainer-dashboard',
-  imports: [
-    RouterLink,
-    StatusBadgeComponent,
-    BatchStatusBadgeComponent,
-    LoadingStateComponent,
-    EmptyStateComponent,
-  ],
+  imports: [RouterLink, StatusBadgeComponent, LoadingStateComponent, EmptyStateComponent],
   template: `
     <div class="page">
       <div class="page-header">
         <div>
           <h1 class="page-title">Trainer Dashboard</h1>
           <p class="page-subtitle">
-            Summary of database-backed knowledge bases and XML batch imports.
+            Overview of centralized incident records, recent uploads, and DebugSim authoring.
           </p>
         </div>
-        <a class="btn btn-primary" routerLink="/trainer/knowledge-bases">
-          Upload XML Knowledge Base
-        </a>
+        <div class="header-actions">
+          <a class="btn btn-secondary" routerLink="/debugsim/trainer">DebugSim Manager</a>
+          <a class="btn btn-primary" routerLink="/trainer/incidents">Manage Incidents</a>
+        </div>
       </div>
 
       @if (error()) {
@@ -40,50 +36,55 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
 
       @if (loading()) {
         <div class="card">
-          <app-loading-state message="Loading knowledge-base overview..."></app-loading-state>
+          <app-loading-state message="Loading incident platform overview..."></app-loading-state>
         </div>
       } @else {
-        <section class="stats-grid" aria-label="Knowledge base metrics">
+        <section class="stats-grid" aria-label="Incident platform metrics">
           <div class="stat-card">
-            <span class="stat-label">Knowledge Bases</span>
-            <span class="stat-value">{{ knowledgeBases().length }}</span>
+            <span class="stat-label">Total Incidents</span>
+            <span class="stat-value">{{ totalIncidents() }}</span>
+            <span class="stat-meta">Central incident repository</span>
           </div>
           <div class="stat-card">
-            <span class="stat-label">Active Versions</span>
-            <span class="stat-value">{{ activeVersionsCount() }}</span>
+            <span class="stat-label">Published</span>
+            <span class="stat-value">{{ publishedCount() }}</span>
+            <span class="stat-meta">Visible in Developer Explorer</span>
           </div>
           <div class="stat-card">
-            <span class="stat-label">Successful Imports</span>
-            <span class="stat-value">{{ successfulImportsCount() }}</span>
+            <span class="stat-label">Draft / Unpublished</span>
+            <span class="stat-value">{{ draftOrUnpublishedCount() }}</span>
+            <span class="stat-meta">Awaiting review or publication</span>
           </div>
           <div class="stat-card">
-            <span class="stat-label">Failed Imports</span>
-            <span class="stat-value">{{ failedImportsCount() }}</span>
-            @if (validationFailedCount() > 0) {
-              <span class="stat-meta">{{ validationFailedCount() }} validation failed</span>
+            <span class="stat-label">Recent Uploads</span>
+            <span class="stat-value">{{ uploads().length }}</span>
+            @if (failedUploadsCount() > 0) {
+              <span class="stat-meta">{{ failedUploadsCount() }} with errors</span>
+            } @else {
+              <span class="stat-meta">Recorded audit entries</span>
             }
           </div>
         </section>
 
         <section class="card">
           <div class="card-header">
-            <h2 class="card-title">Recently Updated Knowledge Bases</h2>
-            <a class="btn btn-ghost btn-sm" routerLink="/trainer/knowledge-bases">
-              Manage Knowledge Bases →
+            <h2 class="card-title">Recent Incidents</h2>
+            <a class="btn btn-ghost btn-sm" routerLink="/trainer/incidents">
+              Manage Incidents →
             </a>
           </div>
-          @if (kbError()) {
+          @if (incidentsError()) {
             <div class="card-body">
-              <div class="alert alert-danger" role="alert">{{ kbError() }}</div>
+              <div class="alert alert-danger" role="alert">{{ incidentsError() }}</div>
             </div>
-          } @else if (recentKnowledgeBases().length === 0) {
+          } @else if (recentIncidents().length === 0) {
             <app-empty-state
               icon="▤"
-              title="No knowledge bases yet"
-              message="Upload an XML knowledge-base file to validate and import your first version."
+              title="No incidents yet"
+              message="Upload a validated incident JSON file or import incidents from configuration."
             >
-              <a class="btn btn-primary" routerLink="/trainer/knowledge-bases">
-                Go to Knowledge Bases
+              <a class="btn btn-primary" routerLink="/trainer/incidents">
+                Go to Incident Management
               </a>
             </app-empty-state>
           } @else {
@@ -91,38 +92,38 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
               <table class="table">
                 <thead>
                   <tr>
-                    <th>Knowledge Base</th>
-                    <th>Domain</th>
-                    <th>Active Version</th>
+                    <th>Incident</th>
+                    <th>Technology</th>
+                    <th>Category</th>
                     <th>Status</th>
-                    <th>Updated</th>
                     <th></th>
                   </tr>
                 </thead>
                 <tbody>
-                  @for (kb of recentKnowledgeBases(); track kb.id) {
+                  @for (inc of recentIncidents(); track inc.incidentId) {
                     <tr>
                       <td>
-                        <div class="font-semibold">{{ kb.name || kb.id }}</div>
-                        <div class="text-small text-muted mono">{{ kb.id }}</div>
+                        <div class="font-semibold">{{ inc.title }}</div>
+                        <div class="text-small text-muted mono">{{ inc.incidentId }}</div>
                       </td>
-                      <td class="text-small">{{ kb.domain || '—' }}</td>
-                      <td><span class="code-chip">v{{ kb.currentVersion }}</span></td>
+                      <td>
+                        <app-status-badge [label]="inc.technology" tone="info"></app-status-badge>
+                      </td>
+                      <td class="text-small">{{ inc.category || '—' }}</td>
                       <td>
                         <app-status-badge
-                          [label]="kb.verified ? 'Verified' : 'Unverified'"
-                          [tone]="kb.verified ? 'success' : 'warning'"
+                          [label]="inc.status"
+                          [tone]="statusTone(inc.status)"
+                          [dot]="true"
                         ></app-status-badge>
                       </td>
-                      <td class="text-small text-muted">{{ formatDateTime(kb.updatedAt) }}</td>
                       <td>
                         <div class="table-actions">
                           <a
                             class="btn btn-secondary btn-sm"
-                            routerLink="/trainer/knowledge-explorer"
-                            [queryParams]="{ kb: kb.id, version: kb.currentVersion }"
+                            [routerLink]="['/trainer/incidents', inc.incidentId]"
                           >
-                            Explore
+                            Manage
                           </a>
                         </div>
                       </td>
@@ -136,23 +137,23 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
 
         <section class="card">
           <div class="card-header">
-            <h2 class="card-title">Recent XML Imports</h2>
-            <a class="btn btn-ghost btn-sm" routerLink="/trainer/batch-imports">
-              View Batch History →
+            <h2 class="card-title">Recent Upload Activity</h2>
+            <a class="btn btn-ghost btn-sm" routerLink="/trainer/incidents">
+              Open Incident Management →
             </a>
           </div>
-          @if (batchError()) {
+          @if (uploadsError()) {
             <div class="card-body">
-              <div class="alert alert-danger" role="alert">{{ batchError() }}</div>
+              <div class="alert alert-danger" role="alert">{{ uploadsError() }}</div>
             </div>
-          } @else if (recentBatches().length === 0) {
+          } @else if (recentUploads().length === 0) {
             <app-empty-state
               icon="⇅"
-              title="No XML imports yet"
-              message="Uploaded XML batches and their validation/import results will appear here."
+              title="No uploads recorded"
+              message="JSON validation, uploads, and configuration imports will appear here."
             >
-              <a class="btn btn-secondary" routerLink="/trainer/knowledge-bases">
-                Upload XML File
+              <a class="btn btn-secondary" routerLink="/trainer/incidents">
+                Upload Incident JSON
               </a>
             </app-empty-state>
           } @else {
@@ -160,27 +161,26 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
               <table class="table">
                 <thead>
                   <tr>
-                    <th>Batch ID</th>
+                    <th>Timestamp</th>
                     <th>Filename</th>
-                    <th>Knowledge Base</th>
-                    <th>Status</th>
-                    <th>Discovered</th>
-                    <th>Imported</th>
-                    <th>Uploaded</th>
+                    <th>Incident ID</th>
+                    <th>Outcome</th>
+                    <th>Message</th>
                   </tr>
                 </thead>
                 <tbody>
-                  @for (batch of recentBatches(); track batch.id) {
+                  @for (upload of recentUploads(); track upload.id) {
                     <tr>
-                      <td class="mono text-small">{{ batch.id }}</td>
-                      <td class="font-medium">{{ batch.sourceFilename }}</td>
-                      <td class="mono text-small">{{ batch.knowledgeBaseId || '—' }}</td>
+                      <td class="text-small text-muted">{{ formatDateTime(upload.createdAt) }}</td>
+                      <td class="font-medium mono text-small">{{ upload.originalFilename || '—' }}</td>
+                      <td class="mono text-small">{{ upload.incidentId || '—' }}</td>
                       <td>
-                        <app-batch-status-badge [status]="batch.status"></app-batch-status-badge>
+                        <app-status-badge
+                          [label]="upload.outcome"
+                          [tone]="outcomeTone(upload.outcome)"
+                        ></app-status-badge>
                       </td>
-                      <td>{{ batch.recordsDiscovered }}</td>
-                      <td>{{ batch.recordsImported }}</td>
-                      <td class="text-small text-muted">{{ formatDateTime(batch.uploadedAt) }}</td>
+                      <td class="text-small text-secondary">{{ upload.message }}</td>
                     </tr>
                   }
                 </tbody>
@@ -193,62 +193,58 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
   `,
 })
 export class TrainerDashboardComponent implements OnInit {
-  private readonly kbService = inject(KnowledgeBaseService);
-  private readonly batchService = inject(XmlKnowledgeBatchService);
+  private readonly incidentApi = inject(TrainerIncidentApiService);
 
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
-  protected readonly kbError = signal<string | null>(null);
-  protected readonly batchError = signal<string | null>(null);
+  protected readonly incidentsError = signal<string | null>(null);
+  protected readonly uploadsError = signal<string | null>(null);
 
-  protected readonly knowledgeBases = signal<KnowledgeBaseSummary[]>([]);
-  protected readonly batches = signal<ImportBatch[]>([]);
+  protected readonly totalIncidents = signal(0);
+  protected readonly incidents = signal<SearchResultItem[]>([]);
+  protected readonly uploads = signal<IncidentUploadRecord[]>([]);
 
-  protected readonly activeVersionsCount = computed(
-    () => this.knowledgeBases().filter((kb) => kb.currentVersion > 0).length,
+  protected readonly publishedCount = computed(
+    () => this.incidents().filter((inc) => inc.status === 'PUBLISHED').length,
   );
-  protected readonly successfulImportsCount = computed(
-    () => this.batches().filter((b) => b.status === 'COMPLETED').length,
+  protected readonly draftOrUnpublishedCount = computed(
+    () =>
+      this.incidents().filter((inc) => inc.status === 'DRAFT' || inc.status === 'UNPUBLISHED')
+        .length,
   );
-  protected readonly failedImportsCount = computed(
-    () => this.batches().filter((b) => b.status === 'FAILED' || b.status === 'VALIDATION_FAILED').length,
-  );
-  protected readonly validationFailedCount = computed(
-    () => this.batches().filter((b) => b.status === 'VALIDATION_FAILED').length,
-  );
-
-  protected readonly recentKnowledgeBases = computed(() =>
-    [...this.knowledgeBases()]
-      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-      .slice(0, 5),
+  protected readonly failedUploadsCount = computed(
+    () =>
+      this.uploads().filter(
+        (u) => u.outcome === 'FAILED' || u.outcome === 'VALIDATION_FAILED',
+      ).length,
   );
 
-  protected readonly recentBatches = computed(() =>
-    [...this.batches()]
-      .sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime())
-      .slice(0, 5),
-  );
+  protected readonly recentIncidents = computed(() => this.incidents().slice(0, 6));
+  protected readonly recentUploads = computed(() => this.uploads().slice(0, 5));
 
   protected readonly formatDateTime = formatDateTime;
 
   ngOnInit(): void {
     forkJoin({
-      kbs: this.kbService.listAll().pipe(
+      incidents: this.incidentApi.listIncidents({ page: 0, size: 100, sortBy: 'updated' }).pipe(
         catchError((err: unknown) => {
-          this.kbError.set(describeApiError(err, 'Could not load knowledge bases.'));
-          return of<KnowledgeBaseSummary[]>([]);
+          this.incidentsError.set(describeApiError(err, 'Could not load incidents.'));
+          return of(null);
         }),
       ),
-      batches: this.batchService.listBatches().pipe(
+      uploads: this.incidentApi.getUploadHistory(20).pipe(
         catchError((err: unknown) => {
-          this.batchError.set(describeApiError(err, 'Could not load XML import batches.'));
-          return of<ImportBatch[]>([]);
+          this.uploadsError.set(describeApiError(err, 'Could not load upload activity.'));
+          return of<IncidentUploadRecord[]>([]);
         }),
       ),
     }).subscribe({
-      next: ({ kbs, batches }) => {
-        this.knowledgeBases.set(kbs);
-        this.batches.set(batches);
+      next: ({ incidents, uploads }) => {
+        if (incidents) {
+          this.totalIncidents.set(incidents.totalHits);
+          this.incidents.set(incidents.results ?? []);
+        }
+        this.uploads.set(uploads);
         this.loading.set(false);
       },
       error: (err: unknown) => {
@@ -256,5 +252,28 @@ export class TrainerDashboardComponent implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  protected statusTone(status: IncidentStatus): BadgeTone {
+    switch (status) {
+      case 'PUBLISHED':
+        return 'success';
+      case 'UNPUBLISHED':
+        return 'warning';
+      case 'DRAFT':
+        return 'info';
+      default:
+        return 'neutral';
+    }
+  }
+
+  protected outcomeTone(outcome: string): BadgeTone {
+    if (outcome === 'IMPORTED' || outcome === 'UPDATED') {
+      return 'success';
+    }
+    if (outcome === 'FAILED' || outcome === 'VALIDATION_FAILED') {
+      return 'danger';
+    }
+    return 'warning';
   }
 }

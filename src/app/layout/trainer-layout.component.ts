@@ -26,9 +26,8 @@ export class TrainerLayoutComponent {
 
   protected readonly navItems: NavLinkItem[] = [
     { label: 'Dashboard', route: '/trainer/dashboard', exact: true },
-    { label: 'Knowledge Bases', route: '/trainer/knowledge-bases' },
-    { label: 'XML Batch Imports', route: '/trainer/batch-imports' },
-    { label: 'Knowledge Explorer', route: '/trainer/knowledge-explorer' },
+    { label: 'Incidents', route: '/trainer/incidents' },
+    { label: 'DebugSim Manager', route: '/debugsim/trainer' },
     { label: 'Account', route: '/trainer/settings' },
   ];
 

@@ -72,15 +72,45 @@ export const apiErrorInterceptor: HttpInterceptorFn = (req, next) => {
 
       const body = error.error;
       if (body && typeof body === 'object' && 'message' in body && 'code' in body) {
-        const apiBody = body as Partial<ApiErrorResponse>;
+        const apiBody = body as Partial<ApiErrorResponse> & { diagnostics?: unknown[] };
+        const details = Array.isArray(apiBody.details)
+          ? apiBody.details
+          : Array.isArray(apiBody.diagnostics)
+            ? apiBody.diagnostics
+            : [];
         return throwError(
           () =>
             new FieApiError({
               status: apiBody.status ?? error.status,
               code: apiBody.code ?? `HTTP_${error.status}`,
               message: apiBody.message ?? error.message ?? 'Request failed.',
-              details: Array.isArray(apiBody.details) ? apiBody.details : [],
+              details,
               timestamp: apiBody.timestamp,
+            }),
+        );
+      }
+
+      if (
+        body &&
+        typeof body === 'object' &&
+        'message' in body &&
+        ('error' in body || 'errors' in body)
+      ) {
+        const dsBody = body as {
+          status?: number;
+          error?: string;
+          message?: string;
+          errors?: unknown[];
+          timestamp?: string;
+        };
+        return throwError(
+          () =>
+            new FieApiError({
+              status: dsBody.status ?? error.status,
+              code: dsBody.error ?? `HTTP_${error.status}`,
+              message: dsBody.message ?? error.message ?? 'Request failed.',
+              details: Array.isArray(dsBody.errors) ? dsBody.errors : [],
+              timestamp: dsBody.timestamp,
             }),
         );
       }

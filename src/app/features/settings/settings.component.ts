@@ -56,7 +56,8 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
 
       @if (currentUser.isDeveloper()) {
         <div class="alert alert-info">
-          Developer accounts have full access to the Learner workspace and investigation tools.
+          Developer accounts use the Developer Workspace with direct access to the Developer Mentor
+          and the published Incident Explorer.
         </div>
       }
     </div>

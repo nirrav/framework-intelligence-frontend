@@ -5,7 +5,13 @@ import { ActivatedRouteSnapshot, provideRouter, Router, RouterStateSnapshot, Url
 import { firstValueFrom, isObservable } from 'rxjs';
 import { API_CONFIG } from '../config/api.config';
 import { UserProfileResponse, UserRole } from '../models/auth.models';
-import { learnerGuard, loginRedirectGuard, trainerGuard } from './auth.guards';
+import {
+  debugSimAccessGuard,
+  developerGuard,
+  learnerGuard,
+  loginRedirectGuard,
+  trainerGuard,
+} from './auth.guards';
 
 async function runGuard(
   guard: typeof trainerGuard,
@@ -85,18 +91,50 @@ describe('Auth route guards', () => {
     expect(router.serializeUrl(result as UrlTree)).toBe('/learner/dashboard');
   });
 
-  it('blocks DEVELOPER from trainer routes and redirects to /learner/dashboard', async () => {
+  it('blocks DEVELOPER from trainer routes and redirects to /developer/dashboard', async () => {
     const promise = runGuard(trainerGuard);
     flushRestore(makeProfile('DEVELOPER'));
     const result = await promise;
     expect(result instanceof UrlTree).toBe(true);
-    expect(router.serializeUrl(result as UrlTree)).toBe('/learner/dashboard');
+    expect(router.serializeUrl(result as UrlTree)).toBe('/developer/dashboard');
   });
 
-  it('allows DEVELOPER into learner routes', async () => {
+  it('blocks DEVELOPER from learner routes and redirects to /developer/dashboard', async () => {
     const promise = runGuard(learnerGuard);
     flushRestore(makeProfile('DEVELOPER'));
-    expect(await promise).toBe(true);
+    const result = await promise;
+    expect(result instanceof UrlTree).toBe(true);
+    expect(router.serializeUrl(result as UrlTree)).toBe('/developer/dashboard');
+  });
+
+  it('blocks DEVELOPER from DebugSim routes and redirects to /developer/dashboard', async () => {
+    const promise = runGuard(debugSimAccessGuard);
+    flushRestore(makeProfile('DEVELOPER'));
+    const result = await promise;
+    expect(result instanceof UrlTree).toBe(true);
+    expect(router.serializeUrl(result as UrlTree)).toBe('/developer/dashboard');
+  });
+
+  it('allows DEVELOPER into developer routes', async () => {
+    const devPromise = runGuard(developerGuard);
+    flushRestore(makeProfile('DEVELOPER'));
+    expect(await devPromise).toBe(true);
+  });
+
+  it('blocks LEARNER from developer routes and redirects to /learner/dashboard', async () => {
+    const learnerPromise = runGuard(developerGuard);
+    flushRestore(makeProfile('LEARNER'));
+    const learnerResult = await learnerPromise;
+    expect(learnerResult instanceof UrlTree).toBe(true);
+    expect(router.serializeUrl(learnerResult as UrlTree)).toBe('/learner/dashboard');
+  });
+
+  it('blocks TRAINER from developer routes and redirects to /trainer/dashboard', async () => {
+    const trainerPromise = runGuard(developerGuard);
+    flushRestore(makeProfile('TRAINER'));
+    const trainerResult = await trainerPromise;
+    expect(trainerResult instanceof UrlTree).toBe(true);
+    expect(router.serializeUrl(trainerResult as UrlTree)).toBe('/trainer/dashboard');
   });
 
   it('redirects authenticated TRAINER away from /login to /trainer/dashboard', async () => {
@@ -107,11 +145,11 @@ describe('Auth route guards', () => {
     expect(router.serializeUrl(result as UrlTree)).toBe('/trainer/dashboard');
   });
 
-  it('redirects authenticated DEVELOPER away from /login to /learner/dashboard', async () => {
+  it('redirects authenticated DEVELOPER away from /login to /developer/dashboard', async () => {
     const promise = runGuard(loginRedirectGuard);
     flushRestore(makeProfile('DEVELOPER'));
     const result = await promise;
     expect(result instanceof UrlTree).toBe(true);
-    expect(router.serializeUrl(result as UrlTree)).toBe('/learner/dashboard');
+    expect(router.serializeUrl(result as UrlTree)).toBe('/developer/dashboard');
   });
 });

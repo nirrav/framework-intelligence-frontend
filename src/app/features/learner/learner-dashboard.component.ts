@@ -21,9 +21,14 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
               Investigate framework configuration issues step by step and review clear explanations.
             </p>
           </div>
-          <a class="btn btn-primary btn-lg" routerLink="/learner/start-investigation">
-            Start Investigation
-          </a>
+          <div class="header-actions">
+            <a class="btn btn-secondary btn-lg" routerLink="/learner/start-investigation">
+              Start Investigation
+            </a>
+            <a class="btn btn-primary btn-lg" routerLink="/debugsim">
+              Launch DebugSim Lab
+            </a>
+          </div>
         </div>
       </div>
 

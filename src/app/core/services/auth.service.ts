@@ -10,7 +10,8 @@ import {
   SessionStatusResponse,
   UserProfileResponse,
   UserRole,
-  isSupportedUserRole,
+  normalizeUserRole,
+  resolveHomeRouteForRole,
 } from '../models/auth.models';
 
 @Injectable({ providedIn: 'root' })
@@ -50,7 +51,7 @@ export class AuthService {
       ),
       switchMap((profile) => {
         const rawRole: unknown = profile?.role;
-        if (!rawRole) {
+        if (rawRole === undefined || rawRole === null || rawRole === '') {
           return this.logout().pipe(
             switchMap(() =>
               throwError(
@@ -67,7 +68,8 @@ export class AuthService {
           );
         }
 
-        if (!isSupportedUserRole(rawRole)) {
+        const normalizedRole = normalizeUserRole(rawRole);
+        if (!normalizedRole) {
           return this.logout().pipe(
             switchMap(() =>
               throwError(
@@ -83,11 +85,15 @@ export class AuthService {
           );
         }
 
-        this.userSignal.set(profile);
+        const normalizedProfile: UserProfileResponse = {
+          ...profile,
+          role: normalizedRole,
+        };
+        this.userSignal.set(normalizedProfile);
         this.initializedSignal.set(true);
         return this.refreshSessionStatus().pipe(
-          map(() => profile),
-          catchError(() => of(profile)),
+          map(() => normalizedProfile),
+          catchError(() => of(normalizedProfile)),
         );
       }),
     );
@@ -106,16 +112,21 @@ export class AuthService {
           })
           .pipe(
             switchMap((profile) => {
-              if (!isSupportedUserRole(profile?.role)) {
+              const normalizedRole = normalizeUserRole(profile?.role);
+              if (!normalizedRole) {
                 this.clearLocalState();
                 this.initializedSignal.set(true);
                 return of(null);
               }
-              this.userSignal.set(profile);
+              const normalizedProfile: UserProfileResponse = {
+                ...profile,
+                role: normalizedRole,
+              };
+              this.userSignal.set(normalizedProfile);
               this.initializedSignal.set(true);
               return this.refreshSessionStatus().pipe(
-                map(() => profile),
-                catchError(() => of(profile)),
+                map(() => normalizedProfile),
+                catchError(() => of(normalizedProfile)),
               );
             }),
             catchError(() => {
@@ -133,7 +144,16 @@ export class AuthService {
       .get<SessionStatusResponse>(API_CONFIG.endpoints.auth.session, {
         withCredentials: true,
       })
-      .pipe(tap((status) => this.sessionSignal.set(status)));
+      .pipe(
+        tap((status) => {
+          const normalizedRole = normalizeUserRole(status?.role);
+          if (normalizedRole) {
+            this.sessionSignal.set({ ...status, role: normalizedRole });
+          } else {
+            this.sessionSignal.set(status);
+          }
+        }),
+      );
   }
 
   logout(): Observable<LogoutResponse | null> {
@@ -158,13 +178,7 @@ export class AuthService {
   }
 
   homeRouteForRole(role: UserRole | null | undefined): string | null {
-    if (role === 'TRAINER') {
-      return '/trainer/dashboard';
-    }
-    if (role === 'LEARNER' || role === 'DEVELOPER') {
-      return '/learner/dashboard';
-    }
-    return null;
+    return resolveHomeRouteForRole(role);
   }
 
   private clearLocalState(): void {
